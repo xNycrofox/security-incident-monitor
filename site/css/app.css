@@ -1,6 +1,54 @@
 /* Layout idea: a dense wire-service board. Sticky header with scrolling section tabs,
    content in hairline-ruled panels, severity carried by a left stripe plus a labelled chip. */
+/* Dark is the default: this is a monitoring board, and most people keep it open
+   next to a terminal. The light theme is opt-in through the header toggle. */
 :root {
+  color-scheme: dark;
+  --bg: #06090d;
+  --surface: #0c1117;
+  --well: #121922;
+  --ink: #e6edf3;
+  --ink-2: #9aa7b8;
+  --ink-3: #74819a;
+  --line: #1b2430;
+  --line-2: #2d3a4b;
+  --accent: #3ed3ee;
+  --accent-wash: #0b2a33;
+  --glow: rgba(62, 211, 238, 0.07);
+  --mesh: rgba(62, 211, 238, 0.035);
+
+  /* Status colours: reserved for severity and state, never used as chart series. */
+  --crit: #f0595a;
+  --high: #f18a59;
+  --med: #f0b429;
+  --low: #8a94a3;
+  --good: #2fc04a;
+  --crit-wash: #351619;
+  --high-wash: #332014;
+  --med-wash: #30270f;
+  --low-wash: #1a212b;
+  --good-wash: #0f2a17;
+
+  /* Categorical chart series, fixed order. */
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --s5: #e24d8b;
+  --s6: #0aac23;
+  --s7: #9887ef;
+  --s8: #eb6263;
+  --grid: #1a222d;
+  --axis: #3a4554;
+
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --radius: 6px;
+  --shadow: none;
+}
+
+:root[data-mode="light"] {
   color-scheme: light;
   --bg: #f3f4f7;
   --surface: #ffffff;
@@ -10,10 +58,10 @@
   --ink-3: #7d8796;
   --line: #e2e5ec;
   --line-2: #c8cdd7;
-  --accent: #1d5fd0;
-  --accent-wash: #e7effd;
-
-  /* Status colours: reserved for severity and state, never used as chart series. */
+  --accent: #0b6f8a;
+  --accent-wash: #e2f3f7;
+  --glow: transparent;
+  --mesh: transparent;
   --crit: #dc3c3d;
   --high: #e8743b;
   --med: #d99a00;
@@ -24,8 +72,6 @@
   --med-wash: #fbf3dc;
   --low-wash: #eef0f4;
   --good-wash: #e6f5e9;
-
-  /* Categorical chart series, fixed order. */
   --s1: #257de0;
   --s2: #f47230;
   --s3: #00b894;
@@ -36,91 +82,19 @@
   --s8: #ec4647;
   --grid: #e7e9ee;
   --axis: #c2c7d0;
-
-  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
-  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --radius: 8px;
   --shadow: 0 1px 2px rgba(20, 25, 34, 0.05);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0d1015;
-    --surface: #161b22;
-    --well: #1c222b;
-    --ink: #e7eaf0;
-    --ink-2: #a2abb8;
-    --ink-3: #737d8b;
-    --line: #262d38;
-    --line-2: #3a4350;
-    --accent: #6aa5f7;
-    --accent-wash: #17283f;
-    --crit: #f0595a;
-    --high: #f18a59;
-    --med: #f0b429;
-    --low: #8a94a3;
-    --good: #2fc04a;
-    --crit-wash: #3a1b1d;
-    --high-wash: #38241a;
-    --med-wash: #352b13;
-    --low-wash: #222933;
-    --good-wash: #15301c;
-    --s1: #338ced;
-    --s2: #e76624;
-    --s3: #00a888;
-    --s4: #d28e05;
-    --s5: #e24d8b;
-    --s6: #0aac23;
-    --s7: #9887ef;
-    --s8: #eb6263;
-    --grid: #252c36;
-    --axis: #414a57;
-    --shadow: none;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0d1015;
-  --surface: #161b22;
-  --well: #1c222b;
-  --ink: #e7eaf0;
-  --ink-2: #a2abb8;
-  --ink-3: #737d8b;
-  --line: #262d38;
-  --line-2: #3a4350;
-  --accent: #6aa5f7;
-  --accent-wash: #17283f;
-  --crit: #f0595a;
-  --high: #f18a59;
-  --med: #f0b429;
-  --low: #8a94a3;
-  --good: #2fc04a;
-  --crit-wash: #3a1b1d;
-  --high-wash: #38241a;
-  --med-wash: #352b13;
-  --low-wash: #222933;
-  --good-wash: #15301c;
-  --s1: #338ced;
-  --s2: #e76624;
-  --s3: #00a888;
-  --s4: #d28e05;
-  --s5: #e24d8b;
-  --s6: #0aac23;
-  --s7: #9887ef;
-  --s8: #eb6263;
-  --grid: #252c36;
-  --axis: #414a57;
-  --shadow: none;
 }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 110px; }
 body {
   margin: 0;
-  background: var(--bg);
+  background:
+    radial-gradient(1100px 420px at 50% -120px, var(--glow), transparent 70%),
+    linear-gradient(var(--mesh) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, var(--mesh) 1px, transparent 1px) 0 0 / 44px 44px,
+    var(--bg);
+  background-attachment: fixed;
   color: var(--ink);
   font: 400 15px/1.5 var(--font-body);
   overflow-wrap: anywhere;
@@ -140,18 +114,26 @@ button, input, select { font: inherit; color: inherit; }
 .faint { color: var(--ink-3); }
 
 /* ── Header ───────────────────────────────────────────────────────────── */
-.top { position: sticky; top: 0; z-index: 20; background: var(--surface); border-bottom: 1px solid var(--line); }
+.top {
+  position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.top::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent); opacity: 0.35;
+}
 .top-row { display: flex; align-items: center; gap: 16px; padding: 10px 20px; max-width: 1360px; margin: 0 auto; }
 .brand { display: flex; align-items: center; gap: 9px; color: var(--ink); flex: none; }
 .brand:hover { text-decoration: none; }
 .brand-name { font: 700 21px/1 var(--font-display); letter-spacing: -0.01em; }
+.brand-mark { color: var(--accent); }
 .search { flex: 1 1 260px; max-width: 460px; }
 .search input {
   width: 100%; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: 6px;
   background: var(--well); color: var(--ink);
 }
 .search input::placeholder { color: var(--ink-3); }
-.fresh { margin-left: auto; font-size: 12.5px; color: var(--ink-2); text-align: right; line-height: 1.35; flex: none; }
+.fresh { margin-left: auto; font: 400 12px/1.4 var(--font-mono); color: var(--ink-2); text-align: right; line-height: 1.35; flex: none; }
 .fresh b { color: var(--ink); font-weight: 600; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 6px; vertical-align: 1px; }
 .dot.warn { background: var(--med); }
@@ -160,11 +142,18 @@ button, input, select { font: inherit; color: inherit; }
 .nav-scroll { display: flex; gap: 2px; overflow-x: auto; padding: 0 12px; max-width: 1360px; margin: 0 auto; scrollbar-width: none; }
 .nav-scroll::-webkit-scrollbar { display: none; }
 .nav a {
-  flex: none; padding: 9px 10px 8px; color: var(--ink-2); font-weight: 500; font-size: 14px;
+  flex: none; padding: 10px 10px 8px; color: var(--ink-2); font: 500 12px/1.5 var(--font-mono);
+  text-transform: uppercase; letter-spacing: 0.06em;
   border-bottom: 2px solid transparent; white-space: nowrap;
 }
 .nav a:hover { color: var(--ink); text-decoration: none; }
-.nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+.nav a[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); }
+.mode-toggle {
+  flex: none; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer;
+  background: var(--well); border: 1px solid var(--line-2); border-radius: 6px; color: var(--ink-2);
+}
+.mode-toggle:hover { color: var(--accent); border-color: var(--accent); }
+.mode-toggle svg { width: 16px; height: 16px; }
 
 main { max-width: 1360px; margin: 0 auto; padding: 22px 20px 48px; display: flex; flex-direction: column; gap: 22px; min-height: 60vh; }
 main:focus { outline: none; }
@@ -185,7 +174,8 @@ main:focus { outline: none; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
 .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 13px 16px 0; flex-wrap: wrap; }
-.panel-head h2 { font: 600 15.5px/1.3 var(--font-body); }
+.panel-head h2 { font: 600 15.5px/1.3 var(--font-body); display: flex; align-items: center; gap: 8px; }
+.panel-head h2::before { content: ""; width: 3px; height: 14px; border-radius: 1px; background: var(--accent); flex: none; }
 .panel-head .more { font-size: 13px; white-space: nowrap; }
 .panel-sub { padding: 2px 16px 0; color: var(--ink-2); font-size: 13px; }
 .panel-body { padding: 12px 16px 16px; }
@@ -194,9 +184,9 @@ main:focus { outline: none; }
 /* ── KPI tiles ────────────────────────────────────────────────────────── */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr)); gap: 12px; }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 13px 15px 12px; display: flex; flex-direction: column; gap: 3px; color: var(--ink); box-shadow: var(--shadow); }
-a.kpi:hover { border-color: var(--line-2); text-decoration: none; }
-.kpi-label { font-size: 12.5px; color: var(--ink-2); font-weight: 500; }
-.kpi-value { font: 600 27px/1.15 var(--font-body); letter-spacing: -0.01em; }
+a.kpi:hover { border-color: var(--accent); text-decoration: none; }
+.kpi-label { font: 500 11px/1.45 var(--font-mono); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.07em; }
+.kpi-value { font: 500 28px/1.2 var(--font-mono); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .kpi-note { font-size: 12.5px; color: var(--ink-2); }
 .delta { font-weight: 600; white-space: nowrap; }
 .delta.up { color: var(--crit); }
@@ -260,7 +250,7 @@ a.row:hover { background: var(--well); text-decoration: none; }
 
 .heat {
   width: 44px; height: 44px; border-radius: 8px; display: grid; place-items: center;
-  font: 600 16px/1 var(--font-body); font-variant-numeric: tabular-nums;
+  font: 500 16px/1 var(--font-mono); font-variant-numeric: tabular-nums;
   background: var(--well); color: var(--ink); border: 1px solid var(--line);
 }
 .heat small { display: block; font-size: 9.5px; font-weight: 500; color: var(--ink-2); letter-spacing: 0.04em; margin-top: 2px; text-transform: uppercase; }
