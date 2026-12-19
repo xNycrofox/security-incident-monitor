@@ -8,6 +8,8 @@ type: software
 authors:
   - name: Pwnorama contributors
 version: 0.2.0
+url: "https://xnycrofox.github.io/security-incident-monitor/"
+repository-code: "https://github.com/xnycrofox/security-incident-monitor"
 date-released: "2026-12-19"
 license: MIT
 abstract: >-

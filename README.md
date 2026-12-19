@@ -2,6 +2,8 @@
 
 **Who got breached, what is being attacked right now, and what does it mean for you?**
 
+Live: <https://xnycrofox.github.io/security-incident-monitor/> · data archive on the [`data` branch](https://github.com/xnycrofox/security-incident-monitor/tree/data)
+
 Pwnorama is an open-source security incident and vulnerability monitor. It reads
 about a hundred public sources every 15 minutes, cross-references them, and
 publishes the result as a static dashboard with one detail page per
