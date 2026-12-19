@@ -1,0 +1,6 @@
+node_modules/
+.state/
+site/data/
+site/feeds/
+*.log
+.DS_Store

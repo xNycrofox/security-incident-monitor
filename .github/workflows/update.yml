@@ -1,0 +1,76 @@
+name: Collect and publish
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['collector/**', 'site/**', 'package*.json', '.github/workflows/update.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      # The collector keeps its rolling windows (NVD, OSV, articles, incident
+      # ids) in .state. Without it every run starts with a full backfill.
+      - uses: actions/cache/restore@v4
+        with:
+          path: .state
+          key: collector-state-${{ github.run_id }}
+          restore-keys: collector-state-
+
+      - name: Collect
+        run: npm run collect
+        env:
+          PWNORAMA_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          PWNORAMA_USER_AGENT: ${{ vars.PWNORAMA_USER_AGENT }}
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .state
+          key: collector-state-${{ github.run_id }}
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

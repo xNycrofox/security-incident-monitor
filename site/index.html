@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pwnorama</title>
+<meta name="claude:search" content="Pwnorama is an open security incident and vulnerability monitor. It aggregates exploited-vulnerability catalogues, CVE records, CERT and vendor advisories, ransomware leak-site claims, malicious package reports and security news into one dashboard. Browse hot vulnerabilities and incidents, open a detail page for each, and view trends. Also known as a CVE tracker, threat dashboard or security news aggregator.">
+<meta name="description" content="Open security incident and vulnerability monitor: exploited vulnerabilities, incidents, ransomware claims, malicious packages and advisories in one place.">
+<meta name="color-scheme" content="light dark">
+<link rel="alternate" type="application/atom+xml" title="Pwnorama – Security incidents" href="feeds/incidents.xml">
+<link rel="alternate" type="application/atom+xml" title="Pwnorama – Newly exploited vulnerabilities" href="feeds/exploited.xml">
+<link rel="alternate" type="application/atom+xml" title="Pwnorama – Hot vulnerabilities" href="feeds/hot.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-row">
+    <a class="brand" href="#overview" aria-label="Pwnorama overview">
+      <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" aria-hidden="true">
+        <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M2 16h8l3-7 5 14 3-7h9" fill="none" stroke="var(--crit)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-name">Pwnorama</span>
+    </a>
+    <form class="search" id="global-search" role="search">
+      <label class="sr" for="q">Search vulnerabilities and incidents</label>
+      <input id="q" type="search" placeholder="Search CVE, product, vendor, incident…" autocomplete="off" spellcheck="false">
+    </form>
+    <div class="fresh" id="fresh" aria-live="polite"></div>
+  </div>
+  <nav class="nav" aria-label="Sections">
+    <div class="nav-scroll" id="nav">
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#incidents" data-view="incidents">Incidents</a>
+      <a href="#vulnerabilities" data-view="vulnerabilities">Vulnerabilities</a>
+      <a href="#exploited" data-view="exploited">Exploited</a>
+      <a href="#ransomware" data-view="ransomware">Ransomware</a>
+      <a href="#supply-chain" data-view="supply-chain">Supply chain</a>
+      <a href="#breaches" data-view="breaches">Breaches</a>
+      <a href="#advisories" data-view="advisories">Advisories</a>
+      <a href="#news" data-view="news">News</a>
+      <a href="#trends" data-view="trends">Trends</a>
+      <a href="#sources" data-view="sources">Sources</a>
+    </div>
+  </nav>
+</header>
+<main id="main" tabindex="-1">
+  <p class="loading">Loading data…</p>
+</main>
+<footer class="foot">
+  <p><strong>Pwnorama</strong> is open source and aggregates public data. Every item links to its original source; check there before acting. Ransomware claims are statements by criminals and are not verified.</p>
+  <p><a href="#sources">Sources and method</a> · <a href="#feeds">Feeds</a></p>
+</footer>
+<div class="tip" id="tip" role="status" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

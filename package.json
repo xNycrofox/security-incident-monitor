@@ -1,0 +1,19 @@
+{
+  "name": "pwnorama",
+  "version": "0.1.0",
+  "description": "Open security incident and vulnerability monitor. Aggregates official advisories, exploited-vulnerability catalogues, leak-site trackers and security news into one static dashboard.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "collect": "node collector/index.mjs",
+    "serve": "node scripts/serve.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.2.5"
+  }
+}
