@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: >-
+  If you use Pwnorama or its incident archive in your work, please cite it as
+  below. To refer to a single incident, cite its record page with id, revision
+  and retrieval date; the page gives the reference.
+title: "Pwnorama: open security incident and vulnerability monitor"
+type: software
+authors:
+  - name: Pwnorama contributors
+version: 0.2.0
+date-released: "2026-12-19"
+license: MIT
+abstract: >-
+  Pwnorama aggregates exploited-vulnerability catalogues, CVE records, CERT
+  and vendor advisories, ransomware leak-site claims, malicious-package
+  reports and security news. Reports about the same event are grouped into
+  incident records, which are kept in a permanent, versioned archive with
+  stable identifiers.
+keywords:
+  - security incidents
+  - data breaches
+  - vulnerabilities
+  - CVE
+  - threat intelligence
+  - open data

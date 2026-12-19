@@ -1,0 +1,47 @@
+name: Monthly archive snapshot
+
+# Publishes the finished month of the incident archive as a tagged release of
+# the data branch. A repository linked to Zenodo gets a DOI for every release.
+on:
+  schedule:
+    - cron: '41 3 2 * *'
+  workflow_dispatch:
+    inputs:
+      month:
+        description: Month to release (YYYY-MM). Defaults to the previous month.
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event_name != 'schedule' || vars.PWNORAMA_SCHEDULE == 'on' ||
+      (vars.PWNORAMA_SCHEDULE != 'off' && github.event.repository.private == false)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: data
+      - name: Release the month
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTH: ${{ inputs.month }}
+        run: |
+          month="${MONTH:-$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)}"
+          tag="data-$month"
+          if [ ! -f "incidents/$month.json" ]; then
+            echo "::notice::No archive file for $month; nothing to release."
+            exit 0
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag is already released."
+            exit 0
+          fi
+          count=$(grep -c '^"' "incidents/$month.json" || true)
+          tar -czf "pwnorama-incidents-$month.tar.gz" index.json "incidents/$month.json" README.md CITATION.cff LICENSE
+          gh release create "$tag" "pwnorama-incidents-$month.tar.gz" \
+            --target "$(git rev-parse HEAD)" \
+            --title "Incident archive $month" \
+            --notes "Incident records first filed in $month ($count records), as they stood on $(date -u +%Y-%m-%d). The tagged tree holds the complete archive up to that day. Format: see README.md."

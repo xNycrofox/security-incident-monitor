@@ -1,4 +1,5 @@
-import { getText, getJson, mapPool } from '../lib/http.mjs';
+import { request, getJson, mapPool } from '../lib/http.mjs';
+import { validators, validatorsFrom } from '../lib/httpcache.mjs';
 import { parseFeed } from '../lib/feed.mjs';
 import { truncate, extractCves, shortHash, hostOf, toIso, stripHtml } from '../lib/text.mjs';
 import { FEEDS } from '../feeds.config.mjs';
@@ -24,22 +25,44 @@ function toArticle(feed, item, nowIso) {
   };
 }
 
-/** Fetch every registered feed; one failing feed never affects the others. */
-export async function collectFeeds({ log }, now) {
+/**
+ * Fetch every registered feed; one failing feed never affects the others.
+ * Feeds are polled with their validators from the previous run. A feed that
+ * answers 304 contributes no items: everything it carried is already in the
+ * article store.
+ */
+export async function collectFeeds({ log, state, force = false, minAgeMs = 0 }, now) {
   const nowIso = new Date(now).toISOString();
+  const seen = state ? state.load('feed-validators', {}) : {};
   const results = await mapPool(FEEDS, 10, async (feed) => {
     const started = Date.now();
+    const prev = seen[feed.id]?.url === feed.url ? seen[feed.id] : null;
+    const unchanged = (checkedAt) => ({ feed, ok: true, unchanged: true, articles: [], count: prev.count, checkedAt, ms: Date.now() - started });
+    if (prev && !force && now - Date.parse(prev.checkedAt) < minAgeMs) return unchanged(prev.checkedAt);
     try {
-      const xml = await getText(feed.url, { headers: { accept: FEED_ACCEPT }, timeout: 25_000, retries: 1, maxBytes: 25 * 1024 * 1024 });
-      const parsed = parseFeed(xml);
+      const res = await request(feed.url, {
+        headers: { accept: FEED_ACCEPT, ...(force ? {} : validators(prev)) },
+        timeout: 25_000,
+        retries: 1,
+        maxBytes: 25 * 1024 * 1024,
+        allowStatus: prev && !force ? [304] : [],
+      });
+      if (res.status === 304) {
+        prev.checkedAt = nowIso;
+        return unchanged(nowIso);
+      }
+      const parsed = parseFeed(res.body);
       const articles = parsed.items.map((it) => toArticle(feed, it, nowIso));
-      return { feed, ok: true, articles, ms: Date.now() - started };
+      seen[feed.id] = { url: feed.url, ...validatorsFrom(res.headers), checkedAt: nowIso, count: articles.length };
+      return { feed, ok: true, articles, count: articles.length, checkedAt: nowIso, ms: Date.now() - started };
     } catch (err) {
-      return { feed, ok: false, error: err.message, articles: [], ms: Date.now() - started };
+      return { feed, ok: false, error: err.message, articles: [], count: 0, ms: Date.now() - started };
     }
   });
+  if (state) state.save('feed-validators', seen);
   const okCount = results.filter((r) => r.ok).length;
-  log(`Feeds: ${okCount}/${FEEDS.length} fetched, ${results.reduce((n, r) => n + r.articles.length, 0)} items`);
+  const same = results.filter((r) => r.unchanged).length;
+  log(`Feeds: ${okCount}/${FEEDS.length} reachable, ${same} unchanged, ${results.reduce((n, r) => n + r.articles.length, 0)} items read`);
   return results;
 }
 

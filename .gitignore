@@ -4,3 +4,7 @@ site/data/
 site/feeds/
 *.log
 .DS_Store
+archive/
+site/incident/
+site/sitemap.xml
+site/robots.txt

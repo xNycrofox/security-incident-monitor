@@ -1,6 +1,6 @@
 {
   "name": "pwnorama",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open security incident and vulnerability monitor. Aggregates official advisories, exploited-vulnerability catalogues, leak-site trackers and security news into one static dashboard.",
   "license": "MIT",
   "private": true,

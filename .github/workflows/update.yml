@@ -1,24 +1,35 @@
 name: Collect and publish
 
+# For scheduled runs the name shows what the gate below saw.
+run-name: ${{ github.event_name == 'schedule' && format('Scheduled refresh (private={0}, switch={1})', github.event.repository.private, vars.PWNORAMA_SCHEDULE) || '' }}
+
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    # Off the full hour, where GitHub's scheduler is busiest.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Ignore the per-source refresh intervals and ask every source again
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ['collector/**', 'site/**', 'package*.json', '.github/workflows/update.yml']
+    paths: ['collector/**', 'site/**', 'test/**', 'docs/DATA.md', 'CITATION.cff', 'package*.json', '.github/workflows/update.yml']
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: collect
   cancel-in-progress: false
+
+env:
+  INTERVAL_MINUTES: 15
 
 jobs:
   test:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,13 +40,22 @@ jobs:
       - run: npm ci
       - run: npm test
 
-  publish:
+  collect:
     needs: test
+    # Pushes and manual runs always collect. The schedule runs on public
+    # repositories, where Actions minutes are free; a private repository has to
+    # opt in with the variable PWNORAMA_SCHEDULE=on (and can opt out with "off").
+    if: >-
+      always() && (needs.test.result == 'success' || needs.test.result == 'skipped') &&
+      (github.event_name != 'schedule' || vars.PWNORAMA_SCHEDULE == 'on' ||
+      (vars.PWNORAMA_SCHEDULE != 'off' && github.event.repository.private == false))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pages: read
+    outputs:
+      pages: ${{ steps.pages.outputs.enabled }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,22 +64,46 @@ jobs:
           cache: npm
       - run: npm ci
 
-      - id: pages
-        uses: actions/configure-pages@v5
+      # The incident archive lives on its own branch, so it survives lost
+      # caches and never mixes with code history.
+      - name: Check out the archive branch
+        run: |
+          if git fetch --depth 1 origin data 2>/dev/null; then
+            git worktree add -B data archive FETCH_HEAD
+          else
+            git worktree add --orphan -b data archive
+          fi
 
-      # The collector keeps its rolling windows (NVD, OSV, articles, incident
-      # ids) in .state. Without it every run starts with a full backfill.
+      # Rolling windows (NVD, OSV, articles), validators and cached index
+      # files. Without it a run starts with a full backfill.
       - uses: actions/cache/restore@v4
         with:
           path: .state
           key: collector-state-${{ github.run_id }}
           restore-keys: collector-state-
 
+      - name: Look for a Pages site
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if site=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq 'select(.build_type == "workflow") | .html_url' 2>/dev/null) && [ -n "$site" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "url=$site" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is not set to deploy from Actions; collecting without publishing."
+          fi
+
       - name: Collect
         run: npm run collect
         env:
-          PWNORAMA_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          PWNORAMA_SITE_URL: ${{ steps.pages.outputs.url }}
+          PWNORAMA_REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          PWNORAMA_INTERVAL_MINUTES: ${{ env.INTERVAL_MINUTES }}
+          PWNORAMA_DOI: ${{ vars.PWNORAMA_DOI }}
           PWNORAMA_USER_AGENT: ${{ vars.PWNORAMA_USER_AGENT }}
+          PWNORAMA_FORCE: ${{ inputs.force && '1' || '' }}
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
       - uses: actions/cache/save@v4
@@ -68,9 +112,35 @@ jobs:
           path: .state
           key: collector-state-${{ github.run_id }}
 
+      - name: Commit the archive
+        run: |
+          cp docs/DATA.md archive/README.md
+          cp CITATION.cff LICENSE archive/
+          cd archive
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Archive unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Archive update $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push origin HEAD:data
+
       - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.enabled == 'true'
         with:
           path: site
 
+  deploy:
+    needs: collect
+    if: always() && needs.collect.result == 'success' && needs.collect.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
