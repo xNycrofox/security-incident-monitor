@@ -29,7 +29,7 @@ export async function ransomware(main) {
     ${
       claims.length
         ? `<div class="kpis">
-            <div class="kpi"><span class="kpi-label">Claims, last 7 days</span><span class="kpi-value">${fmtNum(o.kpis.ransom7)}</span><span class="kpi-note">${fmtNum(o.kpis.ransomPrev7)} the week before</span></div>
+            <div class="kpi"><span class="kpi-label">Claims, last 7 days</span><span class="kpi-value">${fmtNum(o.kpis.ransom7)}</span><span class="kpi-note">${o.kpis.ransomPrev7 == null ? 'no earlier week collected yet' : `${fmtNum(o.kpis.ransomPrev7)} the week before`}</span></div>
             <div class="kpi"><span class="kpi-label">Claims in this window</span><span class="kpi-value">${fmtNum(claims.length)}</span><span class="kpi-note">since ${esc(fmtDate(claims[claims.length - 1].discovered))}</span></div>
             <div class="kpi"><span class="kpi-label">Active groups</span><span class="kpi-value">${fmtNum(groups.length)}</span><span class="kpi-note">posted at least one claim</span></div>
             <div class="kpi"><span class="kpi-label">Countries affected</span><span class="kpi-value">${fmtNum(countries.length)}</span><span class="kpi-note">by victim location</span></div>

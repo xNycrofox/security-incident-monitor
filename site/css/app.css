@@ -225,14 +225,16 @@ a.kpi:hover { border-color: var(--line-2); text-decoration: none; }
 .chip.ok::before { background: var(--good); }
 .chip.accent { background: var(--accent-wash); border-color: transparent; color: var(--ink); }
 .chip.type { text-transform: none; }
-.chip.t-breach { box-shadow: inset 3px 0 0 var(--s1); }
-.chip.t-ransomware { box-shadow: inset 3px 0 0 var(--s8); }
-.chip.t-supply-chain { box-shadow: inset 3px 0 0 var(--s7); }
-.chip.t-exploitation { box-shadow: inset 3px 0 0 var(--s2); }
-.chip.t-espionage { box-shadow: inset 3px 0 0 var(--s5); }
-.chip.t-malware { box-shadow: inset 3px 0 0 var(--s4); }
-.chip.t-fraud { box-shadow: inset 3px 0 0 var(--s3); }
-.chip.t-disruption { box-shadow: inset 3px 0 0 var(--s6); }
+/* Square marker: round dots are reserved for severity and status. */
+.chip.type::before { display: block; border-radius: 2px; background: var(--ink-3, currentColor); }
+.chip.t-breach::before { background: var(--s1); }
+.chip.t-ransomware::before { background: var(--s8); }
+.chip.t-supply-chain::before { background: var(--s7); }
+.chip.t-exploitation::before { background: var(--s2); }
+.chip.t-espionage::before { background: var(--s5); }
+.chip.t-malware::before { background: var(--s4); }
+.chip.t-fraud::before { background: var(--s3); }
+.chip.t-disruption::before { background: var(--s6); }
 a.chip:hover { border-color: var(--line-2); text-decoration: none; }
 
 /* ── Lists ────────────────────────────────────────────────────────────── */

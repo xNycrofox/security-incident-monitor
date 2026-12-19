@@ -202,13 +202,16 @@ export function classify(title, summary = '') {
   const scores = [];
   for (const rule of RULES) {
     let score = 0;
+    let inTitle = false;
     for (const re of rule.patterns) {
-      if (re.test(t)) score += 3;
-      else if (re.test(s)) score += 1;
+      if (re.test(t)) {
+        score += 3;
+        inTitle = true;
+      } else if (re.test(s)) score += 1;
     }
-    if (score > 0) scores.push({ type: rule.type, score: score * rule.boost });
+    if (score > 0) scores.push({ type: rule.type, score: score * rule.boost, inTitle });
   }
-  if (!scores.length) return { type: 'other', types: [] };
+  if (!scores.length) return { type: 'other', types: [], strong: false };
   scores.sort((a, b) => b.score - a.score);
   let primary = scores[0].type;
   // A patch story that also reports attacks is an exploitation story.
@@ -218,6 +221,8 @@ export function classify(title, summary = '') {
   }
   return {
     type: primary,
+    // True when the headline itself, not just the teaser text, matched the type.
+    strong: scores.find((x) => x.type === primary).inTitle,
     types: scores.filter((x) => x.type !== primary && x.score >= 2.5).map((x) => x.type).slice(0, 3),
   };
 }

@@ -46,7 +46,10 @@ export function slimIncident(i) {
   };
 }
 
-export function buildOverview({ vulns, incidents, kev, nvdSeen, nvdCoveredFrom, ransomware, osv, breaches, filings, articles, now }) {
+export function buildOverview({ vulns, incidents, kev, nvdSeen, nvdCoveredFrom, ransomware, osv, breaches, filings, articles, historyDays = 0, now }) {
+  // Feeds only reach back a few days, so week-over-week figures for feed-based
+  // counts mean nothing until the collector itself has two weeks of history.
+  const hasHistory = historyDays >= 14;
   const days30 = lastDays(now, 30);
 
   // CVEs published per day, by severity.
@@ -122,9 +125,9 @@ export function buildOverview({ vulns, incidents, kev, nvdSeen, nvdCoveredFrom, 
     crit7: nvdEntries.filter(([d, s]) => d > d7 && s === 'critical').length,
     critPrev7: nvdEntries.filter(([d, s]) => d > d14 && d <= d7 && s === 'critical').length,
     incidents7: count(realIncidents, 'firstSeen', -1, 7),
-    incidentsPrev7: count(realIncidents, 'firstSeen', 7, 14),
+    incidentsPrev7: hasHistory ? count(realIncidents, 'firstSeen', 7, 14) : null,
     ransom7: count(ransomware, 'discovered', -1, 7),
-    ransomPrev7: count(ransomware, 'discovered', 7, 14),
+    ransomPrev7: hasHistory ? count(ransomware, 'discovered', 7, 14) : null,
     malware7: count(malware, 'published', -1, 7),
     malwarePrev7: count(malware, 'published', 7, 14),
     breaches30: breaches.filter((b) => within(b.added, now, 30)).length,

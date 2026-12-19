@@ -103,3 +103,11 @@ export function shortHash(s) {
 
 export const daysAgo = (iso, now = Date.now()) => (now - Date.parse(iso)) / 86_400_000;
 export const dayOf = (iso) => (iso ? iso.slice(0, 10) : null);
+
+/** Remove syndication boilerplate that feeds append to their teaser text. */
+export function tidySummary(s) {
+  return String(s || '')
+    .replace(/\s*The post .{0,200}? (appeared first on|first appeared on) .{0,80}$/i, '')
+    .replace(/\s*(\[(…|\.\.\.|&#8230;)\]|Read more\s*(»|›|→)?|Continue reading\s*(»|›|→)?)\s*$/i, '')
+    .trim();
+}

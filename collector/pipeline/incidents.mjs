@@ -71,6 +71,7 @@ const ENTITY_STOP = new Set(
   Here There Over Multiple Several Some Many All Two Three Four Five Six Latest Researcher Advisory Threat Actors
   Group Gang Campaign Incident Systems Services Server Servers Devices Accounts Records Company Firm Giant Maker
   Says Said Confirms Confirmed Discloses Disclosed Reveals Warns Hit Hits Could Can Will May Should Must Ein Eine
+  Exploitation Exploited Tracker Guide Review Analysis Everything Frequently
   Der Die Das Neue Kritische Sicherheitslücke Sicherheitslücken Schwachstelle Schwachstellen Angreifer Lücke Lücken`.split(/\s+/),
 );
 
@@ -84,7 +85,7 @@ export function extractEntities(title) {
     while (words.length && ENTITY_STOP.has(words[words.length - 1])) words.pop();
     if (!words.length) continue;
     const name = words.join(' ');
-    if (name.length < 3 || /^\d/.test(name) || /^CVE$/i.test(name)) continue;
+    if (name.length < 3 || /^\d/.test(name) || /^CVE(-\d+)*$/i.test(name)) continue;
     out.push(name);
   }
   return out;
@@ -119,7 +120,7 @@ function topEntities(members, limit = 6) {
  * reports naming the same CVE in the same week almost always cover one story.
  */
 export function clusterArticles(articles, feedsById, opts = {}) {
-  const { threshold = 0.44, cveThreshold = 0.2, maxGapDays = 5 } = opts;
+  const { threshold = 0.44, cveThreshold = 0.2, nameThreshold = 0.3, maxGapDays = 5 } = opts;
   const docs = articles
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1))
@@ -193,7 +194,116 @@ export function clusterArticles(articles, feedsById, opts = {}) {
     }
   }
 
-  return clusters.map((c) => c.members.map((m) => m.a));
+  // Second pass: the greedy pass depends on arrival order, so two clusters
+  // about the same CVE can start separately before either has indexed it.
+  const parent = clusters.map((_, i) => i);
+  const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const span = (c) => [c.members[0].t, c.last];
+  const mergeWithin = (groups, need, gap) => {
+    for (const set of groups) {
+      const ids = [...set];
+      if (ids.length < 2 || ids.length > 12) continue;
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const a = find(ids[i]);
+          const b = find(ids[j]);
+          if (a === b) continue;
+          const [aStart, aEnd] = span(clusters[ids[i]]);
+          const [bStart, bEnd] = span(clusters[ids[j]]);
+          if (aStart - bEnd > gap || bStart - aEnd > gap) continue;
+          let sim = 0;
+          for (const x of clusters[ids[i]].members.slice(0, 6)) {
+            for (const y of clusters[ids[j]].members.slice(0, 6)) sim = Math.max(sim, cosine(x, y));
+          }
+          if (sim >= need) parent[b] = a;
+        }
+      }
+    }
+  };
+  mergeWithin(cveIndex.values(), cveThreshold, gapMs);
+
+  // Headlines that share a rare word, usually the name of the victim or the
+  // product, are about the same event more often than their wording suggests.
+  // A word that also occurs in lower case somewhere in the corpus is ordinary
+  // vocabulary, not a name; teaser texts are sentence case, so they tell.
+  const ordinary = new Set();
+  for (const d of docs) {
+    for (const raw of `${d.a.title} ${d.a.summary || ''}`.match(tokenRe) || []) {
+      if (/^\p{Ll}/u.test(raw)) ordinary.add(stem(raw));
+    }
+  }
+  const rareCut = Math.max(8, N * 0.003);
+  const nameIndex = new Map();
+  clusters.forEach((c, ci) => {
+    for (const d of c.members) {
+      for (const [tok, w] of d.raw) {
+        const n = df.get(tok) || 0;
+        if (w < 1 || n < 2 || n > rareCut || tok.length < 4 || /^\d+$/.test(tok) || ordinary.has(tok)) continue;
+        let set = nameIndex.get(tok);
+        if (!set) nameIndex.set(tok, (set = new Set()));
+        set.add(ci);
+      }
+    }
+  });
+  mergeWithin(nameIndex.values(), nameThreshold, Math.min(gapMs, 3 * 86_400_000));
+  const merged = new Map();
+  clusters.forEach((c, i) => {
+    const root = find(i);
+    const list = merged.get(root);
+    if (list) list.push(...c.members);
+    else merged.set(root, [...c.members]);
+  });
+
+  return [...merged.values()].map((members) => members.sort((x, y) => x.t - y.t).map((m) => m.a));
+}
+
+/**
+ * Digests and catalogue announcements mention many unrelated events. They stay
+ * in the news list but must not seed or join an incident.
+ */
+const ROUNDUP_PATTERNS = [
+  /\bknown exploited vulnerabilit(y|ies)\b.*\bcatalog/i,
+  /\bCISA (adds|flags) (a record[- ]breaking )?\d+\b/i,
+  /\b(week|month|year) in (review|security|ransomware)\b/i,
+  /\bweekly (recap|round-?up|update|digest|summary|threat|intelligence|bulletin)\b/i,
+  /\bthreat intelligence report\b/i,
+  /\b(newsletter|podcast|webinar|stormcast|round-?up)\b/i,
+  /\bin other news\b/i,
+  /\bthis week in\b/i,
+];
+
+export const isRoundup = (title) => ROUNDUP_PATTERNS.some((re) => re.test(title || ''));
+
+const COMMENTARY_PATTERNS = [
+  /^(how|why|what|when|where|should|can|is|are|do|does)\b/i,
+  /^(\d+|five|six|seven|eight|nine|ten) (ways|tips|steps|things|reasons|lessons|best)\b/i,
+  /\b(explained|lessons learned|best practices|buyer'?s guide|what you need to know|what to know|q&a|interview|opinion)\b/i,
+  /\b(show|episode|ep\.?\s?\d+)\s*[:#]/i,
+  /^(beyond|rethinking|understanding|introducing|announcing|collaborating|building|securing|protecting)\b/i,
+];
+
+const isCommentary = (title) => COMMENTARY_PATTERNS.some((re) => re.test(title || ''));
+
+/** Pick the headline that shares the most vocabulary with the rest of its cluster. */
+function leadArticle(members, rank) {
+  const byRank = (a, b) => rank(b) - rank(a) || (a.date < b.date ? -1 : 1);
+  if (members.length < 3) return members.slice().sort(byRank)[0];
+  const sets = members.map((m) => new Set(tokenize(m.title).keys()));
+  const df = new Map();
+  for (const set of sets) for (const tok of set) df.set(tok, (df.get(tok) || 0) + 1);
+  const central = new Map();
+  members.forEach((m, i) => {
+    let sum = 0;
+    let count = 0;
+    for (const tok of sets[i]) {
+      // Identifiers alone make a poor headline, however often they repeat.
+      if (tok.startsWith('cve-')) continue;
+      sum += (df.get(tok) - 1) / (members.length - 1);
+      count++;
+    }
+    central.set(m, count >= 3 ? sum / count : 0);
+  });
+  return members.slice().sort((a, b) => central.get(b) * 20 + rank(b) - (central.get(a) * 20 + rank(a)) || byRank(a, b))[0];
 }
 
 const TYPE_WEIGHT = {
@@ -204,8 +314,10 @@ const TYPE_WEIGHT = {
 /**
  * Turn clusters into incident records and keep their ids stable between runs.
  */
-export function buildIncidents(articles, { feedsById, advisories, vulnHeat, state, now }) {
-  const clusterable = articles.filter((a) => a.kind === 'news' || a.kind === 'research' || a.kind === 'community');
+export function buildIncidents(articles, { feedsById, advisories, vulnHeat, exploited = new Set(), state, now }) {
+  const clusterable = articles.filter(
+    (a) => (a.kind === 'news' || a.kind === 'research' || a.kind === 'community') && !isRoundup(a.title),
+  );
   const groups = clusterArticles(clusterable, feedsById);
 
   const idMap = state.load('incident-ids', {});
@@ -229,13 +341,27 @@ export function buildIncidents(articles, { feedsById, advisories, vulnHeat, stat
       const w = feedsById.get(m.src)?.weight || 3;
       typeVotes.set(m.type, (typeVotes.get(m.type) || 0) + w);
     }
-    const type = [...typeVotes].sort((a, b) => b[1] - a[1] || (TYPE_WEIGHT[b[0]] || 0) - (TYPE_WEIGHT[a[0]] || 0))[0][0];
+    // "other" only wins when no member says anything more specific.
+    if (typeVotes.size > 1) typeVotes.delete('other');
+    let type = [...typeVotes].sort((a, b) => b[1] - a[1] || (TYPE_WEIGHT[b[0]] || 0) - (TYPE_WEIGHT[a[0]] || 0))[0][0];
+    const focusedCves = new Set(members.filter((m) => m.cves.length <= 3).flatMap((m) => m.cves));
+    if (type === 'vulnerability') {
+      // A flaw that is being attacked is an exploitation story, however the headlines phrase it.
+      const votes = [...typeVotes.values()].reduce((a, b) => a + b, 0);
+      const exploitShare = (typeVotes.get('exploitation') || 0) / votes;
+      if (exploitShare >= 0.25 || [...focusedCves].some((c) => exploited.has(c))) type = 'exploitation';
+    }
     const sources = new Set(members.map((m) => m.src));
-    // Single reports only count as incidents when they describe an actual event.
-    if (sources.size < 2 && !INCIDENT_TYPES.has(type)) continue;
+    // A single report only counts as an incident when its headline describes an
+    // actual event. Opinion pieces and product posts often mention attacks in passing.
+    if (sources.size < 2) {
+      const lone = members.some((m) => m.type === type && m.strong && !isCommentary(m.title));
+      if (!INCIDENT_TYPES.has(type) || !lone) continue;
+    }
 
-    const rank = (m) => (feedsById.get(m.src)?.weight || 3) + (m.lang === 'en' ? 2 : 0) + (m.kind === 'community' ? -3 : 0);
-    const lead = members.slice().sort((a, b) => rank(b) - rank(a) || (a.date < b.date ? -1 : 1))[0];
+    const rank = (m) =>
+      (feedsById.get(m.src)?.weight || 3) + (m.lang === 'en' ? 2 : 0) + (m.kind === 'news' ? 2 : 0) + (m.kind === 'community' ? -3 : 0);
+    const lead = leadArticle(members, rank);
     const summarySource =
       members
         .filter((m) => m.kind !== 'community' && m.summary && m.summary.length > 80)

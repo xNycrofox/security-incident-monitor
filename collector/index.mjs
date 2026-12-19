@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { State } from './lib/state.mjs';
+import { tidySummary } from './lib/text.mjs';
 import { FEEDS, OFFICIAL_KINDS } from './feeds.config.mjs';
 import * as kevSrc from './sources/kev.mjs';
 import * as nvdSrc from './sources/nvd.mjs';
@@ -150,7 +151,10 @@ async function main() {
   const articleCutoff = new Date(now - cfg.articleKeepDays * 86_400_000).toISOString();
   for (const [id, a] of Object.entries(store)) if (a.date < articleCutoff) delete store[id];
   state.save('articles', store);
-  const articles = Object.values(store).map((a) => ({ ...a, ...classify(a.title, a.summary) }));
+  const articles = Object.values(store).map((a) => {
+    const summary = tidySummary(a.summary);
+    return { ...a, summary, ...classify(a.title, summary) };
+  });
   log(`Articles in the ${cfg.articleKeepDays}-day window: ${articles.length}`);
 
   // ── 3. Vulnerability selection and enrichment ───────────────────────────
@@ -195,7 +199,8 @@ async function main() {
   // ── 4. Incidents ────────────────────────────────────────────────────────
   const advisories = articles.filter((a) => OFFICIAL_KINDS.has(a.kind));
   const vulnHeat = new Map(vulns.map((v) => [v.id, v.heat]));
-  const { incidents, articleToIncident } = buildIncidents(articles, { feedsById, advisories, vulnHeat, state, now });
+  const exploited = new Set(vulns.filter((v) => v.kev).map((v) => v.id));
+  const { incidents, articleToIncident } = buildIncidents(articles, { feedsById, advisories, vulnHeat, exploited, state, now });
   const incidentsByCve = new Map();
   for (const i of incidents) {
     for (const cve of i.cves) {
@@ -267,7 +272,14 @@ async function main() {
   });
   sizes.breaches = write('breaches.json', { breaches: hibp.items, filings: filings.items });
 
+  const history = state.load('collector', {});
+  if (!history.since) {
+    history.since = new Date(now).toISOString();
+    state.save('collector', history);
+  }
+
   const overview = buildOverview({
+    historyDays: (now - Date.parse(history.since)) / 86_400_000,
     vulns,
     incidents,
     kev: kev.items,

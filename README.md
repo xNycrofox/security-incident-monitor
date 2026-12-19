@@ -81,8 +81,8 @@ Plus about 80 RSS and Atom feeds, listed in
 
 - **News**: BleepingComputer, The Record, The Hacker News, SecurityWeek, Krebs on Security, Dark Reading, Help Net Security, and others
 - **Research**: SANS ISC, Cisco Talos, Unit 42, Securelist, Google Threat Intelligence, Project Zero, Socket, StepSecurity, Wiz, watchTowr, Rapid7, GreyNoise, Huntress, and others
-- **National CERTs and agencies**: CISA, FBI IC3, BSI / CERT-Bund, CERT-EU, ENISA, NCSC UK, CERT-FR, ACSC, CCCS, JPCERT/CC, NCSC-NL
-- **Vendors**: Microsoft, Cisco, Fortinet, Palo Alto Networks, Chrome, Mozilla, Ubuntu, Debian, GitLab, Jenkins, Drupal, Node.js, Zero Day Initiative
+- **National CERTs and agencies**: CISA, FBI IC3, BSI / CERT-Bund, CERT-EU, NCSC UK, CERT-FR, ACSC, CCCS, JPCERT/CC, NCSC-NL
+- **Vendors**: Microsoft, Cisco, Fortinet, Palo Alto Networks, Chrome, Ubuntu, Debian, GitLab, Jenkins, Drupal, Node.js, Zero Day Initiative
 - **Community**: oss-security, Full Disclosure, r/netsec, r/cybersecurity
 
 Adding a feed is one line in that file.
@@ -171,9 +171,12 @@ test/                 unit tests (node --test)
 
 **Incidents** are built from articles, not from a hand-curated list. Reports
 from different outlets are merged when their headlines are similar enough
-within a five-day window; naming the same CVE lowers the bar. An incident's
-score grows with the number and weight of independent sources, official
-advisories, and the heat of linked vulnerabilities.
+within a five-day window; naming the same CVE, or the same rare name such as
+a victim or product, lowers the bar. Weekly digests and catalogue
+announcements stay in the news list and never form an incident. A report from
+a single outlet only becomes an incident when its headline describes an actual
+event. An incident's score grows with the number of independent sources,
+official advisories, the heat of linked vulnerabilities, and recency.
 
 **Vulnerability pages** merge the CVE record, NVD, KEV, EPSS, CISA's SSVC
 assessment, GitHub advisories, exploit indexes and any coverage. The "what an
