@@ -5,8 +5,10 @@ import * as vulns from './views/vulns.js';
 import * as vulnDetail from './views/vuln-detail.js';
 import * as incidents from './views/incidents.js';
 import * as topics from './views/topics.js';
+import * as breachView from './views/breaches.js';
 import * as trends from './views/trends.js';
 import * as sources from './views/sources.js';
+import { t, lang, setLang } from './i18n.js';
 
 const main = document.getElementById('main');
 
@@ -22,13 +24,13 @@ function applyMode(mode) {
   const button = document.getElementById('mode-toggle');
   if (button) {
     button.innerHTML = mode === 'light' ? MOON : SUN;
-    button.setAttribute('aria-label', mode === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+    button.setAttribute('aria-label', mode === 'light' ? t('Switch to dark theme') : t('Switch to light theme'));
     button.title = button.getAttribute('aria-label');
   }
 }
 
+let mode = 'dark';
 function initMode() {
-  let mode = 'dark';
   try {
     if (localStorage.getItem(MODE_KEY) === 'light') mode = 'light';
   } catch {
@@ -59,20 +61,20 @@ async function searchView(el) {
     list.length
       ? panel({
           title: `${title} (${fmtNum(list.length)})`,
-          more: list.length > limit && moreHref ? `<a class="more" href="${moreHref}" data-carry-query>Show all</a>` : '',
+          more: list.length > limit && moreHref ? `<a class="more" href="${moreHref}" data-carry-query>${esc(t('Show all'))}</a>` : '',
           body: `<div class="rows">${list.slice(0, limit).map(rowFn).join('')}</div>`,
           flush: true,
         })
       : '';
   el.innerHTML = `
     <div class="page-head">
-      <h1>${q ? `Results for “${esc(q)}”` : 'Search'}</h1>
-      <p>${q ? `${fmtNum(v.length)} vulnerabilities, ${fmtNum(i.length)} incidents and ${fmtNum(n.length)} news items match.` : 'Type a CVE id, product, vendor, organisation or keyword in the search box above.'}</p>
+      <h1>${q ? esc(t('Results for “{q}”', { q })) : esc(t('Search'))}</h1>
+      <p>${esc(q ? t('{v} vulnerabilities, {i} incidents and {n} news items match.', { v: fmtNum(v.length), i: fmtNum(i.length), n: fmtNum(n.length) }) : t('Type a CVE id, product, vendor, organisation or keyword in the search box above.'))}</p>
     </div>
-    ${section('Incidents', i, incidentRow, '#incidents', 10)}
-    ${section('Vulnerabilities', v, vulnRow, '#vulnerabilities', 15)}
-    ${section('News and research', n, articleRow, '', 15)}
-    ${q && !v.length && !i.length && !n.length ? '<p class="empty">Nothing matches. Pwnorama only holds the last 30 days of reporting and a selected set of vulnerabilities; an older or minor CVE may simply not be tracked.</p>' : ''}`;
+    ${section(t('Incidents'), i, incidentRow, '#incidents', 10)}
+    ${section(t('Vulnerabilities'), v, vulnRow, '#vulnerabilities', 15)}
+    ${section(t('News and research'), n, articleRow, '', 15)}
+    ${q && !v.length && !i.length && !n.length ? `<p class="empty">${esc(t('Nothing matches. Pwnorama only holds the last 30 days of reporting and a selected set of vulnerabilities; an older or minor CVE may simply not be tracked.'))}</p>` : ''}`;
   for (const a of el.querySelectorAll('[data-carry-query]')) {
     a.addEventListener('click', () => {
       carryQuery = q;
@@ -95,7 +97,7 @@ const ROUTES = {
   exploited: (el) => vulns.render(el, { mode: 'exploited', query: takeQuery() }),
   ransomware: (el) => topics.ransomware(el),
   'supply-chain': (el) => topics.supplyChain(el),
-  breaches: (el) => topics.breaches(el),
+  breaches: (el) => breachView.render(el),
   advisories: (el) => topics.advisories(el),
   news: (el) => topics.news(el),
   trends: (el) => trends.render(el),
@@ -134,7 +136,7 @@ async function route() {
   try {
     await r.run(next);
   } catch (err) {
-    next.innerHTML = `<div class="page-head"><h1>This page could not be loaded</h1><p>${esc(err.message)}. The data files may still be generating; reload in a moment.</p></div>`;
+    next.innerHTML = `<div class="page-head"><h1>${esc(t('This page could not be loaded'))}</h1><p>${esc(err.message)}. ${esc(t('The data files may still be generating; reload in a moment.'))}</p></div>`;
     console.error(err);
   }
   if (token !== renderToken) return;
@@ -145,17 +147,44 @@ async function route() {
   if (location.hash === '#feeds') main.querySelector('#feeds')?.scrollIntoView();
 }
 
-async function boot() {
-  try {
-    const meta = await load('meta');
-    setSources(meta.sources);
-    const fresh = document.getElementById('fresh');
+let meta = null;
+
+// Header and footer text lives outside the routed view, so it is repainted on a language switch.
+function paintShell() {
+  document.documentElement.lang = lang();
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = t(el.dataset.i18nPlaceholder);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const b of document.querySelectorAll('#lang-toggle button')) b.setAttribute('aria-pressed', String(b.dataset.lang === lang()));
+  document.getElementById('lang-toggle').setAttribute('aria-label', t('Language'));
+  applyMode(mode);
+  document.getElementById('foot').innerHTML = `
+    <p><strong>Pwnorama</strong> ${esc(t('is open source and aggregates public data. Every item links to its original source; check there before acting. Ransomware claims are statements by criminals and are not verified. Headlines and summaries stay in the language of their source.'))}</p>
+    <p><a href="#sources">${esc(t('Sources and method'))}</a> · <a href="#feeds">${esc(t('Feeds'))}</a></p>`;
+  if (meta) {
     const ageH = (Date.now() - Date.parse(meta.generatedAt)) / 3600_000;
     const { sourcesOk, sources: total } = meta.counts;
     const cls = ageH > 26 ? 'bad' : ageH > 6 || sourcesOk / total < 0.6 ? 'warn' : '';
-    fresh.innerHTML = `<span class="dot ${cls}"></span>Updated <b>${esc(ago(meta.generatedAt))}</b><br><a href="#sources">${fmtNum(sourcesOk)} of ${fmtNum(total)} sources reached</a>`;
+    document.getElementById('fresh').innerHTML = `<span class="dot ${cls}"></span>${esc(t('Updated'))} <b>${esc(ago(meta.generatedAt))}</b><br><a href="#sources">${esc(t('{ok} of {total} sources reached', { ok: fmtNum(sourcesOk), total: fmtNum(total) }))}</a>`;
+  }
+}
+
+document.getElementById('lang-toggle').addEventListener('click', (e) => {
+  const next = e.target.closest('button[data-lang]')?.dataset.lang;
+  if (!next || next === lang()) return;
+  setLang(next);
+  paintShell();
+  if (meta) route();
+});
+
+async function boot() {
+  paintShell();
+  try {
+    meta = await load('meta');
+    setSources(meta.sources);
+    paintShell();
   } catch (err) {
-    main.innerHTML = `<div class="page-head"><h1>No data yet</h1><p>${esc(err.message)}. Run the collector (<code>npm run collect</code>) to generate the datasets.</p></div>`;
+    main.innerHTML = `<div class="page-head"><h1>${esc(t('No data yet'))}</h1><p>${esc(err.message)}. ${esc(t('Run the collector to generate the datasets.'))} <code>npm run collect</code></p></div>`;
     return;
   }
   window.addEventListener('hashchange', route);

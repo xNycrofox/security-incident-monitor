@@ -8,15 +8,17 @@
 <meta name="description" content="Open security incident and vulnerability monitor: exploited vulnerabilities, incidents, ransomware claims, malicious packages and advisories in one place.">
 <meta name="color-scheme" content="dark light">
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Security incidents" href="feeds/incidents.xml">
+<link rel="alternate" type="application/atom+xml" title="Pwnorama – Breaches and data exposures" href="feeds/incidents-breach.xml">
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Newly exploited vulnerabilities" href="feeds/exploited.xml">
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Hot vulnerabilities" href="feeds/hot.xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="alternate" type="application/atom+xml" hreflang="de" title="Pwnorama – Sicherheitsvorfälle (Deutsch)" href="feeds/de/incidents.xml">
+<link rel="alternate" type="application/atom+xml" hreflang="de" title="Pwnorama – Datenlecks (Deutsch)" href="feeds/de/incidents-breach.xml">
+<link rel="alternate" type="application/atom+xml" hreflang="de" title="Pwnorama – Neu ausgenutzte Schwachstellen (Deutsch)" href="feeds/de/exploited.xml">
+<link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-i18n="Skip to content">Skip to content</a>
 <header class="top">
   <div class="top-row">
     <a class="brand" href="#overview" aria-label="Pwnorama overview">
@@ -27,35 +29,36 @@
       <span class="brand-name">Pwnorama</span>
     </a>
     <form class="search" id="global-search" role="search">
-      <label class="sr" for="q">Search vulnerabilities and incidents</label>
-      <input id="q" type="search" placeholder="Search CVE, product, vendor, incident…" autocomplete="off" spellcheck="false">
+      <label class="sr" for="q" data-i18n="Search vulnerabilities and incidents">Search vulnerabilities and incidents</label>
+      <input id="q" type="search" placeholder="Search CVE, product, vendor, incident…" data-i18n-placeholder="Search CVE, product, vendor, incident…" autocomplete="off" spellcheck="false">
     </form>
     <div class="fresh" id="fresh" aria-live="polite"></div>
+    <div class="lang-toggle" id="lang-toggle" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true" title="English">EN</button>
+      <button type="button" data-lang="de" aria-pressed="false" title="Deutsch">DE</button>
+    </div>
     <button class="mode-toggle" id="mode-toggle" type="button" aria-label="Switch to light theme"></button>
   </div>
-  <nav class="nav" aria-label="Sections">
+  <nav class="nav" aria-label="Sections" data-i18n-aria="Sections">
     <div class="nav-scroll" id="nav">
-      <a href="#overview" data-view="overview">Overview</a>
-      <a href="#incidents" data-view="incidents">Incidents</a>
-      <a href="#vulnerabilities" data-view="vulnerabilities">Vulnerabilities</a>
-      <a href="#exploited" data-view="exploited">Exploited</a>
-      <a href="#ransomware" data-view="ransomware">Ransomware</a>
-      <a href="#supply-chain" data-view="supply-chain">Supply chain</a>
-      <a href="#breaches" data-view="breaches">Breaches</a>
-      <a href="#advisories" data-view="advisories">Advisories</a>
-      <a href="#news" data-view="news">News</a>
-      <a href="#trends" data-view="trends">Trends</a>
-      <a href="#sources" data-view="sources">Sources</a>
+      <a href="#overview" data-view="overview" data-i18n="Overview">Overview</a>
+      <a href="#breaches" data-view="breaches" data-i18n="Breaches">Breaches</a>
+      <a href="#incidents" data-view="incidents" data-i18n="Incidents">Incidents</a>
+      <a href="#vulnerabilities" data-view="vulnerabilities" data-i18n="Vulnerabilities">Vulnerabilities</a>
+      <a href="#exploited" data-view="exploited" data-i18n="Exploited">Exploited</a>
+      <a href="#ransomware" data-view="ransomware" data-i18n="Ransomware">Ransomware</a>
+      <a href="#supply-chain" data-view="supply-chain" data-i18n="Supply chain">Supply chain</a>
+      <a href="#advisories" data-view="advisories" data-i18n="Advisories">Advisories</a>
+      <a href="#news" data-view="news" data-i18n="News">News</a>
+      <a href="#trends" data-view="trends" data-i18n="Trends">Trends</a>
+      <a href="#sources" data-view="sources" data-i18n="Sources">Sources</a>
     </div>
   </nav>
 </header>
 <main id="main" tabindex="-1">
-  <p class="loading">Loading data…</p>
+  <p class="loading" data-i18n="Loading data…">Loading data…</p>
 </main>
-<footer class="foot">
-  <p><strong>Pwnorama</strong> is open source and aggregates public data. Every item links to its original source; check there before acting. Ransomware claims are statements by criminals and are not verified.</p>
-  <p><a href="#sources">Sources and method</a> · <a href="#feeds">Feeds</a></p>
-</footer>
+<footer class="foot" id="foot"></footer>
 <div class="tip" id="tip" role="status" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>

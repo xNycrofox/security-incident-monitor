@@ -1,6 +1,6 @@
 # Pwnorama
 
-**What is being attacked right now, and what does it mean for you?**
+**Who got breached, what is being attacked right now, and what does it mean for you?**
 
 Pwnorama is an open-source security incident and vulnerability monitor. It reads
 about a hundred public sources several times a day, cross-references them, and
@@ -18,7 +18,7 @@ a Node.js script; the dashboard is a folder of static files.
 
 | View | Content |
 | --- | --- |
-| **Overview** | Hottest vulnerabilities, latest incidents, newly exploited flaws, upcoming remediation deadlines, activity charts |
+| **Overview** | Breach board, key figures with 14-day sparklines, hottest vulnerabilities, latest incidents, a wire of the newest reports, newly exploited flaws, remediation deadlines and a dozen charts |
 | **Incidents** | News, research and advisory reports about the same event merged into one incident, typed (supply chain, ransomware, breach, exploitation, espionage, malware, …) |
 | **Incident page** | Summary, timeline of reports, linked CVEs, official advisories, named organisations and products, all sources |
 | **Vulnerabilities** | Every tracked CVE with filters for severity, age, vendor, exploitation, ransomware use, public exploit code and news coverage |
@@ -26,11 +26,14 @@ a Node.js script; the dashboard is a folder of static files.
 | **Exploited** | The CISA Known Exploited Vulnerabilities catalogue with deadlines |
 | **Ransomware** | Victim claims posted by ransomware groups, by group, country and sector |
 | **Supply chain** | Malicious packages on npm, PyPI and other registries, and serious advisories for open-source dependencies |
-| **Breaches** | Newly catalogued data breaches and SEC cybersecurity incident disclosures |
+| **Breaches** | Reported breaches and data exposures with the organisation hit, the number of people affected, the kinds of data exposed and the entry route, as far as the reports state them; plus newly catalogued breaches (Have I Been Pwned) and SEC cybersecurity incident disclosures |
 | **Advisories** | Official advisories from national CERTs and vendors |
 | **News** | Everything else from the monitored news and research feeds |
 | **Trends** | Charts over the collected windows |
 | **Sources** | Health of every source on the last run, and the method |
+
+The interface is English by default and has a German mode (the EN/DE switch in
+the header). Headlines and summaries are shown as their source wrote them.
 
 ### Heat
 
@@ -76,10 +79,11 @@ Structured data:
 | [SEC EDGAR](https://www.sec.gov/edgar/search/) | Form 8-K Item 1.05 cybersecurity incident disclosures |
 | [Hacker News](https://news.ycombinator.com/) | Security stories with traction |
 
-Plus about 80 RSS and Atom feeds, listed in
+Plus about 90 RSS and Atom feeds, listed in
 [`collector/feeds.config.mjs`](collector/feeds.config.mjs):
 
 - **News**: BleepingComputer, The Record, The Hacker News, SecurityWeek, Krebs on Security, Dark Reading, Help Net Security, and others
+- **Breach reporting**: DataBreaches.net, Troy Hunt, Hackread, and for German-language cases heise Security, Borns IT- und Windows-Blog, Tarnkappe.info and Dr. Datenschutz
 - **Research**: SANS ISC, Cisco Talos, Unit 42, Securelist, Google Threat Intelligence, Project Zero, Socket, StepSecurity, Wiz, watchTowr, Rapid7, GreyNoise, Huntress, and others
 - **National CERTs and agencies**: CISA, FBI IC3, BSI / CERT-Bund, CERT-EU, NCSC UK, CERT-FR, ACSC, CCCS, JPCERT/CC, NCSC-NL
 - **Vendors**: Microsoft, Cisco, Fortinet, Palo Alto Networks, Chrome, Ubuntu, Debian, GitLab, Jenkins, Drupal, Node.js, Zero Day Initiative
@@ -105,6 +109,10 @@ The collector writes syndication feeds next to the dashboard:
 | `feeds/exploited.xml` | New additions to CISA KEV, with what to do |
 | `feeds/hot.xml` | Vulnerabilities whose heat crosses 60 |
 | `feeds/all.json` | Everything, as [JSON Feed 1.1](https://www.jsonfeed.org/version/1.1/) |
+
+Every feed also exists in a German edition under `feeds/de/` (for example
+`feeds/de/incidents-breach.xml`). The generated text is German there; headlines
+stay in the language of the outlet that wrote them.
 
 Set `PWNORAMA_SITE_URL` so that entries link back to your deployment.
 
@@ -160,12 +168,15 @@ collector/
   sources/            one module per structured source
   pipeline/
     classify.mjs      keyword rules: what kind of event is a report about
-    incidents.mjs     clusters reports into incidents (TF-IDF cosine, shared CVEs)
+    incidents.mjs     clusters reports into incidents (TF-IDF cosine, shared CVEs, shared victim)
+    breachfacts.mjs   reads people affected, data types and entry route out of breach reports
     vulns.mjs         selects, merges and scores tracked vulnerabilities
     stats.mjs         overview and chart aggregates
-    syndication.mjs   Atom and JSON Feed output
+    syndication.mjs   Atom and JSON Feed output, in English and German
   lib/                HTTP, feed parsing, CVSS, CWE names, text helpers, state
 site/                 the dashboard: static HTML, CSS and ES modules, no build step
+  js/i18n/            German interface strings, keyed by the English text
+  fonts/              self-hosted typefaces (SIL Open Font License)
 test/                 unit tests (node --test)
 ```
 
@@ -178,6 +189,12 @@ a single outlet only becomes an incident when its headline describes an actual
 event. An incident's score grows with the number of independent sources,
 official advisories, the heat of linked vulnerabilities, and recency.
 
+**Breach facts** are read from the headlines and teaser texts of an incident's
+reports: the organisation named in the headline, the largest head count that
+stands next to a word such as "customers" or "patients", the kinds of data
+mentioned, and the entry route. Nothing is filled in when the reports do not
+say it, and the figures change when later reports correct them.
+
 **Vulnerability pages** merge the CVE record, NVD, KEV, EPSS, CISA's SSVC
 assessment, GitHub advisories, exploit indexes and any coverage. The "what an
 attacker can do" section is generated from the CVSS vector, so it says what the
@@ -189,6 +206,11 @@ scoring authority asserted and nothing more.
   Check there before you act.
 - Clustering and classification are heuristic. Two reports about the same event
   can end up as two incidents, and a headline can be mistyped.
+- Breach figures are extracted from report text, not from filings. A victim
+  name, head count or data type can be missing or wrong; open the incident
+  and read the sources.
+- Reports are kept for 30 days. A breach only appears once one of the
+  monitored sources reports it, and older cases drop out of the window.
 - Ransomware entries are claims made by criminals on leak sites. They are
   listed as reported by Ransomware.live and are often unconfirmed. Pwnorama
   does not link to leak sites.
@@ -207,4 +229,6 @@ Run `npm test` before opening a pull request.
 ## License
 
 [MIT](LICENSE). The aggregated data belongs to its respective publishers; see
-each source for its terms.
+each source for its terms. The bundled fonts (Barlow, Chakra Petch, JetBrains
+Mono) are licensed under the SIL Open Font License, see
+[`site/fonts/OFL.txt`](site/fonts/OFL.txt).

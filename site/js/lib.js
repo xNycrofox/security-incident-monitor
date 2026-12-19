@@ -1,4 +1,5 @@
 // Shared helpers: escaping, formatting, data access.
+import { t, lang, locale } from './i18n.js';
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
@@ -35,57 +36,78 @@ const DAY = 86_400_000;
 const clock = Date.now();
 export const now = () => clock;
 
-const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const dateShortFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const dateTimeFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
-const numFmt = new Intl.NumberFormat('en-US');
-const compactFmt = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+// One set of formatters per interface language, built on first use.
+const formatters = {};
+function fmt() {
+  const key = lang();
+  if (!formatters[key]) {
+    const loc = locale();
+    const numLoc = key === 'de' ? 'de-DE' : 'en-US';
+    formatters[key] = {
+      date: new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+      dateShort: new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }),
+      dateTime: new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }),
+      monthShort: new Intl.DateTimeFormat(loc, { month: 'short', year: '2-digit', timeZone: 'UTC' }),
+      monthLong: new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+      num: new Intl.NumberFormat(numLoc),
+      compact: new Intl.NumberFormat(numLoc, { notation: 'compact', maximumFractionDigits: 1 }),
+    };
+  }
+  return formatters[key];
+}
 
 const parse = (v) => (v ? Date.parse(v.length === 10 ? `${v}T00:00:00Z` : v) : NaN);
-export const fmtDate = (v) => (Number.isNaN(parse(v)) ? '–' : dateFmt.format(parse(v)));
-export const fmtDateShort = (v) => (Number.isNaN(parse(v)) ? '–' : dateShortFmt.format(parse(v)));
-export const fmtDateTime = (v) => (Number.isNaN(parse(v)) ? '–' : `${dateTimeFmt.format(parse(v))} UTC`);
-export const fmtNum = (n) => (n === null || n === undefined ? '–' : numFmt.format(n));
-export const fmtCompact = (n) => (n === null || n === undefined ? '–' : n < 10000 ? numFmt.format(n) : compactFmt.format(n));
+export const fmtDate = (v) => (Number.isNaN(parse(v)) ? '–' : fmt().date.format(parse(v)));
+export const fmtDateShort = (v) => (Number.isNaN(parse(v)) ? '–' : fmt().dateShort.format(parse(v)));
+export const fmtDateTime = (v) => (Number.isNaN(parse(v)) ? '–' : `${fmt().dateTime.format(parse(v))} UTC`);
+/** "2026-12" as "Dec 26" or, with long = true, "December 2026". */
+export const fmtMonth = (m, long = false) => fmt()[long ? 'monthLong' : 'monthShort'].format(Date.parse(`${m}-01T00:00:00Z`));
+export const fmtNum = (n) => (n === null || n === undefined ? '–' : fmt().num.format(n));
+export const fmtCompact = (n) => (n === null || n === undefined ? '–' : n < 10000 ? fmt().num.format(n) : fmt().compact.format(n));
 export const daysSince = (v) => (clock - parse(v)) / DAY;
 
 export function ago(v) {
-  const t = parse(v);
-  if (Number.isNaN(t)) return '–';
-  const s = Math.max(0, (clock - t) / 1000);
-  if (s < 90) return 'just now';
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 36 * 3600) return `${Math.round(s / 3600)} h ago`;
+  const ts = parse(v);
+  if (Number.isNaN(ts)) return '–';
+  const s = Math.max(0, (clock - ts) / 1000);
+  if (s < 90) return t('just now');
+  if (s < 3600) return t('{n} min ago', { n: Math.round(s / 60) });
+  if (s < 36 * 3600) return t('{n} h ago', { n: Math.round(s / 3600) });
   const d = Math.round(s / 86400);
-  if (d < 45) return `${d} days ago`;
-  if (d < 365) return `${Math.round(d / 30)} months ago`;
-  return `${(d / 365).toFixed(1)} years ago`;
+  if (d < 45) return t('{n} days ago', { n: d });
+  if (d < 365) return t('{n} months ago', { n: Math.round(d / 30) });
+  return t('{n} years ago', { n: fmt().num.format(Number((d / 365).toFixed(1))) });
 }
+
+/** Clock time of a timestamp in UTC, "14:05". */
+export const fmtTime = (v) => (Number.isNaN(parse(v)) ? '' : new Date(parse(v)).toISOString().slice(11, 16));
 
 /** Calendar-day distance for all-day dates such as KEV deadlines. */
 export function dueLabel(day) {
-  const t = parse(day);
-  if (Number.isNaN(t)) return '';
+  const ts = parse(day);
+  if (Number.isNaN(ts)) return '';
   const today = Date.parse(`${new Date(clock).toISOString().slice(0, 10)}T00:00:00Z`);
-  const d = Math.round((t - today) / DAY);
-  if (d === 0) return 'due today';
-  if (d === 1) return 'due tomorrow';
-  if (d > 1) return `due in ${d} days`;
-  if (d === -1) return 'due yesterday';
-  return `was due ${-d} days ago`;
+  const d = Math.round((ts - today) / DAY);
+  if (d === 0) return t('due today');
+  if (d === 1) return t('due tomorrow');
+  if (d > 1) return t('due in {n} days', { n: d });
+  if (d === -1) return t('due yesterday');
+  return t('was due {n} days ago', { n: -d });
 }
 
 export const sevOf = (score) =>
   score === null || score === undefined ? 'unknown' : score >= 9 ? 'critical' : score >= 7 ? 'high' : score >= 4 ? 'medium' : score > 0 ? 'low' : 'none';
-export const SEV_LABEL = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', none: 'None', unknown: 'Not scored' };
+// Label maps translate on access, so they can be used like plain objects.
+const translated = (labels) => new Proxy(labels, { get: (o, k) => (typeof k === 'string' && k in o ? t(o[k]) : undefined) });
+export const SEV_LABEL = translated({ critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', none: 'None', unknown: 'Not scored' });
 export const sevChip = (score) => {
   const s = sevOf(score);
-  return `<span class="chip sev ${s}">${score === null || score === undefined ? 'CVSS n/a' : `${SEV_LABEL[s]} ${Number(score).toFixed(1)}`}</span>`;
+  return `<span class="chip sev ${s}">${score === null || score === undefined ? t('CVSS n/a') : `${SEV_LABEL[s]} ${Number(score).toFixed(1)}`}</span>`;
 };
 export const heatClass = (h) => (h >= 60 ? 'h3' : h >= 40 ? 'h2' : h >= 25 ? 'h1' : '');
-export const heatBox = (h) => `<div class="heat ${heatClass(h)}" title="Heat score ${h} of 100"><span>${h}<small>heat</small></span></div>`;
+export const heatBox = (h) => `<div class="heat ${heatClass(h)}" style="--h:${Math.max(0, Math.min(100, h))}%" title="${esc(t('Heat score {n} of 100', { n: h }))}"><span>${h}<small>heat</small></span></div>`;
 
-export const TYPE_LABEL = {
+export const TYPE_LABEL = translated({
   'supply-chain': 'Supply chain',
   ransomware: 'Ransomware',
   breach: 'Breach',
@@ -98,9 +120,9 @@ export const TYPE_LABEL = {
   'law-enforcement': 'Law enforcement',
   policy: 'Policy & legal',
   other: 'Other',
-};
+});
 export const INCIDENT_TYPES = ['breach', 'ransomware', 'supply-chain', 'exploitation', 'espionage', 'malware', 'fraud', 'disruption'];
-export const typeChip = (t) => `<span class="chip type t-${esc(t)}">${esc(TYPE_LABEL[t] || t)}</span>`;
+export const typeChip = (type) => `<span class="chip type t-${esc(type)}">${esc(TYPE_LABEL[type] || type)}</span>`;
 
 let sourceNames = new Map();
 export const setSources = (sources) => {
@@ -109,19 +131,25 @@ export const setSources = (sources) => {
 export const srcName = (id) => sourceNames.get(id) || id;
 
 export const pct = (x, digits = 1) => (x === null || x === undefined ? '–' : `${(x * 100).toFixed(x * 100 < 10 ? digits : 0)}%`);
-export const plural = (n, one, many = `${one}s`) => `${fmtNum(n)} ${n === 1 ? one : many}`;
+/** "1 report" / "3 reports"; both forms are dictionary keys of the shape "{n} report". */
+export const plural = (n, one, many = `${one}s`) => t(`{n} ${n === 1 ? one : many}`, { n: fmtNum(n) });
 
-const REGION = (() => {
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'region' });
-  } catch {
-    return null;
+const regionNames = {};
+function regions() {
+  const key = lang();
+  if (!(key in regionNames)) {
+    try {
+      regionNames[key] = new Intl.DisplayNames([key], { type: 'region' });
+    } catch {
+      regionNames[key] = null;
+    }
   }
-})();
+  return regionNames[key];
+}
 export const countryName = (code) => {
-  if (!code) return 'Unknown';
+  if (!code) return t('Unknown');
   try {
-    return REGION?.of(code) || code;
+    return regions()?.of(code) || code;
   } catch {
     return code;
   }

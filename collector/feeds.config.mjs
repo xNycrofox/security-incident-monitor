@@ -34,6 +34,12 @@ export const FEEDS = [
   { id: 'schneier', name: 'Schneier on Security', url: 'https://www.schneier.com/feed/atom/', kind: 'news', weight: 5 },
   { id: 'malwarebytes', name: 'Malwarebytes Labs', url: 'https://www.malwarebytes.com/blog/feed/index.xml', kind: 'news', weight: 5 },
   { id: 'heise', name: 'heise Security', url: 'https://www.heise.de/security/rss/news-atom.xml', kind: 'news', weight: 7, lang: 'de' },
+  { id: 'hackread', name: 'Hackread', url: 'https://hackread.com/feed/', kind: 'news', weight: 4 },
+  { id: 'troyhunt', name: 'Troy Hunt', url: 'https://www.troyhunt.com/rss/', kind: 'news', weight: 6 },
+  { id: 'borncity-de', name: 'Borns IT- und Windows-Blog', url: 'https://borncity.com/blog/feed/', kind: 'news', weight: 5, lang: 'de' },
+  { id: 'borncity-en', name: "Born's Tech and Windows World", url: 'https://borncity.com/win/feed/', kind: 'news', weight: 5 },
+  { id: 'tarnkappe', name: 'Tarnkappe.info', url: 'https://tarnkappe.info/feed', kind: 'news', weight: 4, lang: 'de' },
+  { id: 'dr-datenschutz', name: 'Dr. Datenschutz', url: 'https://www.dr-datenschutz.de/feed/', kind: 'news', weight: 4, lang: 'de' },
   { id: 'golem', name: 'Golem.de – Security', url: 'https://rss.golem.de/rss.php?tp=sec&feed=ATOM1.0', kind: 'news', weight: 5, lang: 'de' },
 
   // ── Research ────────────────────────────────────────────────────────────

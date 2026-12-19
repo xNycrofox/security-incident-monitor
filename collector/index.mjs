@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync, readdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { State } from './lib/state.mjs';
@@ -323,7 +323,11 @@ async function main() {
   mkdirSync(feedsDir, { recursive: true });
   const feedName = (id) => feedsById.get(id)?.name || id;
   const files = buildSyndication({ incidents, vulns, feedName, state, now, siteUrl: args['site-url'] });
-  for (const [name, body] of Object.entries(files)) writeFileSync(join(feedsDir, name), body);
+  for (const [name, body] of Object.entries(files)) {
+    // Names may carry a language folder, e.g. "de/incidents.xml".
+    mkdirSync(dirname(join(feedsDir, name)), { recursive: true });
+    writeFileSync(join(feedsDir, name), body);
+  }
 
   state.flush();
 

@@ -1,6 +1,8 @@
 import { load, esc, fmtNum, daysSince, matcher, debounce, prefs } from '../lib.js';
 import { vulnRow, pagedList, segmented, segHtml } from '../common.js';
+import { t } from '../i18n.js';
 
+// Labels stay in English here and are translated where the options are rendered.
 const SORTS = {
   heat: ['Heat', (a, b) => b.h - a.h || cmpDate(b.d, a.d)],
   published: ['Newest', (a, b) => cmpDate(b.d, a.d) || b.h - a.h],
@@ -35,32 +37,32 @@ export async function render(main, { mode = 'all', query = null } = {}) {
   const toggle = (id, label, on) => `<button type="button" class="toggle" id="${id}" aria-pressed="${on}">${esc(label)}</button>`;
   main.innerHTML = `
     <div class="page-head">
-      <h1>${mode === 'exploited' ? 'Exploited in the wild' : 'Vulnerabilities'}</h1>
+      <h1>${mode === 'exploited' ? t('Exploited in the wild') : t('Vulnerabilities')}</h1>
       <p>${
         mode === 'exploited'
-          ? `Vulnerabilities with confirmed exploitation: the full CISA Known Exploited Vulnerabilities catalogue plus flaws marked as actively exploited by CISA's SSVC assessments or ENISA. ${fmtNum(base.length)} entries.`
-          : `${fmtNum(rows.length)} tracked vulnerabilities: everything confirmed as exploited, critical CVEs from the last 30 days, remotely exploitable high-severity CVEs from the last 10 days, and anything named in current reporting.`
+          ? t("Vulnerabilities with confirmed exploitation: the full CISA Known Exploited Vulnerabilities catalogue plus flaws marked as actively exploited by CISA's SSVC assessments or ENISA. {n} entries.", { n: fmtNum(base.length) })
+          : t('{n} tracked vulnerabilities: everything confirmed as exploited, critical CVEs from the last 30 days, remotely exploitable high-severity CVEs from the last 10 days, and anything named in current reporting.', { n: fmtNum(rows.length) })
       }</p>
     </div>
     <div class="filters" role="search">
-      <label class="sr" for="vq">Filter</label>
-      <input type="search" id="vq" placeholder="Filter by CVE id, vendor, product or keyword" value="${esc(st.q)}" autocomplete="off" spellcheck="false">
-      <label class="sr" for="vvendor">Vendor</label>
-      <select id="vvendor"><option value="">All vendors</option>${vendors.map(([v, n]) => `<option value="${esc(v)}"${v === st.vendor ? ' selected' : ''}>${esc(v)} (${n})</option>`).join('')}</select>
-      <label class="sr" for="vsort">Sort by</label>
-      <select id="vsort">${Object.entries(SORTS).map(([k, [label]]) => `<option value="${k}"${k === st.sort ? ' selected' : ''}>Sort: ${esc(label)}</option>`).join('')}</select>
+      <label class="sr" for="vq">${t('Filter')}</label>
+      <input type="search" id="vq" placeholder="${esc(t('Filter by CVE id, vendor, product or keyword'))}" value="${esc(st.q)}" autocomplete="off" spellcheck="false">
+      <label class="sr" for="vvendor">${t('Vendor')}</label>
+      <select id="vvendor"><option value="">${esc(t('All vendors'))}</option>${vendors.map(([v, n]) => `<option value="${esc(v)}"${v === st.vendor ? ' selected' : ''}>${esc(v)} (${n})</option>`).join('')}</select>
+      <label class="sr" for="vsort">${t('Sort by')}</label>
+      <select id="vsort">${Object.entries(SORTS).map(([k, [label]]) => `<option value="${k}"${k === st.sort ? ' selected' : ''}>${esc(t('Sort: {by}', { by: t(label) }))}</option>`).join('')}</select>
     </div>
     <div class="filters">
-      ${segHtml('vrange', [['all', 'Any date'], ['7', '7 days'], ['30', '30 days'], ['90', '90 days'], ['365', '1 year']], st.range, mode === 'exploited' ? 'Added to catalogue within' : 'Published within')}
-      ${segHtml('vsev', [['all', 'All severities'], ['critical', 'Critical'], ['high', 'High'], ['medium', 'Medium and lower']], st.sev, 'Severity')}
+      ${segHtml('vrange', [['all', t('Any date')], ['7', t('{n} days', { n: 7 })], ['30', t('{n} days', { n: 30 })], ['90', t('{n} days', { n: 90 })], ['365', t('1 year')]], st.range, mode === 'exploited' ? t('Added to catalogue within') : t('Published within'))}
+      ${segHtml('vsev', [['all', t('All severities')], ['critical', t('Critical')], ['high', t('High')], ['medium', t('Medium and lower')]], st.sev, t('Severity'))}
     </div>
     <div class="filters">
-      ${mode === 'exploited' ? '' : toggle('f-exploited', 'Exploited in the wild', st.exploited)}
-      ${toggle('f-ransomware', 'Used by ransomware', st.ransomware)}
-      ${toggle('f-exploit', 'Public exploit code', st.exploit)}
-      ${toggle('f-remote', 'Remote, no login needed', st.remote)}
-      ${toggle('f-news', 'In the news', st.news)}
-      <button type="button" class="linkbtn" id="f-reset">Reset filters</button>
+      ${mode === 'exploited' ? '' : toggle('f-exploited', t('Exploited in the wild'), st.exploited)}
+      ${toggle('f-ransomware', t('Used by ransomware'), st.ransomware)}
+      ${toggle('f-exploit', t('Public exploit code'), st.exploit)}
+      ${toggle('f-remote', t('Remote, no login needed'), st.remote)}
+      ${toggle('f-news', t('In the news'), st.news)}
+      <button type="button" class="linkbtn" id="f-reset">${t('Reset filters')}</button>
     </div>
     <p class="count-line" id="vcount" aria-live="polite"></p>
     <section class="panel"><div id="vlist"></div></section>`;
@@ -93,7 +95,7 @@ export async function render(main, { mode = 'all', query = null } = {}) {
     });
     out.sort(SORTS[st.sort][1]);
     setItems(out);
-    countEl.textContent = `${fmtNum(out.length)} of ${fmtNum(base.length)} shown`;
+    countEl.textContent = t('{n} of {total} shown', { n: fmtNum(out.length), total: fmtNum(base.length) });
     const { q, ...persist } = st;
     prefs.set(key, persist);
   };

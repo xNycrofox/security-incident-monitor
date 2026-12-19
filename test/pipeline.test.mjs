@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classify } from '../collector/pipeline/classify.mjs';
-import { clusterArticles, isRoundup } from '../collector/pipeline/incidents.mjs';
+import { clusterArticles, isRoundup, victimOf } from '../collector/pipeline/incidents.mjs';
 
 test('classifies headlines by what happened', () => {
   assert.equal(classify('Malicious npm package steals developer credentials').type, 'supply-chain');
   assert.equal(classify('Hospital chain confirms ransomware attack, systems offline').type, 'ransomware');
   assert.equal(classify('Retailer discloses data breach affecting 2 million customers').type, 'breach');
   assert.equal(classify('Acme patches firewall zero-day exploited in the wild').type, 'exploitation');
+  assert.equal(classify('Nestlé confirms hackers accessed employee, consumer, and partner data').type, 'breach');
   assert.equal(classify('Ten tips for a tidy desk').type, 'other');
 });
 
@@ -53,4 +54,30 @@ test('digests and catalogue announcements are recognised', () => {
   assert.ok(isRoundup('Week in review: firewall zero-day, retailer breach'));
   assert.ok(isRoundup('14th December – Threat Intelligence Report'));
   assert.ok(!isRoundup('Retailer discloses data breach affecting 2 million customers'));
+});
+
+test('names the organisation a breach headline is about', () => {
+  assert.equal(victimOf('Konami breach impacts up to 2.24 million accounts'), 'Konami');
+  assert.equal(victimOf('Deloitte Payroll Breach Exposes Social Security Numbers'), 'Deloitte');
+  assert.equal(victimOf('Booking.com warns of third-party breach exposing ID data'), 'Booking.com');
+  assert.equal(victimOf('Datenleck bei Flaconi: Kundendaten offen im Netz'), 'Flaconi');
+  assert.equal(victimOf('Cyberangriff auf Orlen in mehreren Ländern'), 'Orlen');
+  assert.equal(victimOf('Australia Post Breach Hits Five Million Customers and Staff'), 'Australia Post');
+  assert.equal(victimOf('British tax agency was hacked and never told anyone'), null);
+  assert.equal(victimOf('New Zealand Issues First-Ever Cyberattack Warning, Urging Households to Stock Up'), null);
+  assert.equal(victimOf('Chinese Hackers Breach Telecom Networks Across Asia'), null);
+  assert.equal(victimOf('New York Blood Center confirms ransomware attack'), 'New York Blood Center');
+});
+
+test('breach reports naming the same organisation are one incident', () => {
+  const breach = (id, src, date, title) => ({ ...article(id, src, date, title), type: 'breach', types: [] });
+  const articles = [
+    breach('a', 'one', '2026-12-18T08:00:00.000Z', 'Deloitte data breach exposed info of nearly 390,000 employees'),
+    breach('b', 'two', '2026-12-18T15:00:00.000Z', 'Deloitte Payroll Breach Exposes Social Security Numbers and Bank Details of 389,450 People'),
+    breach('c', 'three', '2026-12-18T16:00:00.000Z', 'Konami breach impacts up to 2.24 million accounts dating back to 2003'),
+  ];
+  const clusters = clusterArticles(articles, new Map());
+  const of = (id) => clusters.findIndex((c) => c.some((a) => a.id === id));
+  assert.equal(of('a'), of('b'));
+  assert.notEqual(of('a'), of('c'));
 });

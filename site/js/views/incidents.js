@@ -1,9 +1,11 @@
 import {
-  load, shardOf, esc, extLink, fmtDate, fmtDateTime, fmtNum, ago, daysSince, matcher, debounce, prefs, srcName, typeChip,
+  load, shardOf, esc, extLink, fmtDate, fmtDateTime, fmtNum, fmtCompact, ago, daysSince, matcher, debounce, prefs, srcName, typeChip,
   plural, TYPE_LABEL, INCIDENT_TYPES,
 } from '../lib.js';
-import { incidentRow, vulnRow, pagedList, segmented, segHtml, panel } from '../common.js';
+import { incidentRow, vulnRow, pagedList, segmented, segHtml, panel, affectedLabel } from '../common.js';
+import { t } from '../i18n.js';
 
+// Labels stay in English here and are translated where the options are rendered.
 const SORTS = {
   score: ['Most significant', (a, b) => b.score - a.score],
   recent: ['Latest update', (a, b) => (a.lastSeen < b.lastSeen ? 1 : -1)],
@@ -24,38 +26,38 @@ export async function render(main, { query = null } = {}) {
   const typeCounts = new Map();
   for (const i of all) typeCounts.set(i.type, (typeCounts.get(i.type) || 0) + 1);
   const typeOptions = [
-    ['incidents', 'All incident types'],
-    ...INCIDENT_TYPES.filter((t) => typeCounts.has(t)).map((t) => [t, `${TYPE_LABEL[t]} (${typeCounts.get(t)})`]),
-    ...['vulnerability', 'law-enforcement', 'policy', 'other'].filter((t) => typeCounts.has(t)).map((t) => [t, `${TYPE_LABEL[t]} (${typeCounts.get(t)})`]),
-    ['all', 'Everything'],
+    ['incidents', t('All incident types')],
+    ...INCIDENT_TYPES.filter((type) => typeCounts.has(type)).map((type) => [type, `${TYPE_LABEL[type]} (${typeCounts.get(type)})`]),
+    ...['vulnerability', 'law-enforcement', 'policy', 'other'].filter((type) => typeCounts.has(type)).map((type) => [type, `${TYPE_LABEL[type]} (${typeCounts.get(type)})`]),
+    ['all', t('Everything')],
   ];
   const toggle = (id, label, on) => `<button type="button" class="toggle" id="${id}" aria-pressed="${on}">${esc(label)}</button>`;
 
   main.innerHTML = `
     <div class="page-head">
-      <h1>Incidents</h1>
-      <p>Breaches, ransomware attacks, supply-chain compromises, exploitation campaigns and other events. Reports from different outlets about the same event are merged into one entry, so the number of sources shows how widely it is covered.</p>
+      <h1>${t('Incidents')}</h1>
+      <p>${t('Breaches, ransomware attacks, supply-chain compromises, exploitation campaigns and other events. Reports from different outlets about the same event are merged into one entry, so the number of sources shows how widely it is covered.')}</p>
     </div>
     <div class="filters" role="search">
-      <label class="sr" for="iq">Filter</label>
-      <input type="search" id="iq" placeholder="Filter by organisation, product, CVE or keyword" value="${esc(st.q)}" autocomplete="off" spellcheck="false">
-      <label class="sr" for="itype">Type</label>
+      <label class="sr" for="iq">${t('Filter')}</label>
+      <input type="search" id="iq" placeholder="${esc(t('Filter by organisation, product, CVE or keyword'))}" value="${esc(st.q)}" autocomplete="off" spellcheck="false">
+      <label class="sr" for="itype">${t('Type')}</label>
       <select id="itype">${typeOptions.map(([v, label]) => `<option value="${esc(v)}"${v === st.type ? ' selected' : ''}>${esc(label)}</option>`).join('')}</select>
-      <label class="sr" for="isort">Sort by</label>
-      <select id="isort">${Object.entries(SORTS).map(([k, [label]]) => `<option value="${k}"${k === st.sort ? ' selected' : ''}>Sort: ${esc(label)}</option>`).join('')}</select>
+      <label class="sr" for="isort">${t('Sort by')}</label>
+      <select id="isort">${Object.entries(SORTS).map(([k, [label]]) => `<option value="${k}"${k === st.sort ? ' selected' : ''}>${esc(t('Sort: {by}', { by: t(label) }))}</option>`).join('')}</select>
     </div>
     <div class="filters">
-      ${segHtml('irange', [['2', '48 hours'], ['7', '7 days'], ['14', '14 days'], ['all', '30 days']], st.range, 'Updated within')}
-      ${toggle('i-multi', 'Reported by 2+ sources', st.multi)}
-      ${toggle('i-cve', 'Linked to a CVE', st.cve)}
+      ${segHtml('irange', [['2', t('{n} hours', { n: 48 })], ['7', t('{n} days', { n: 7 })], ['14', t('{n} days', { n: 14 })], ['all', t('{n} days', { n: 30 })]], st.range, t('Updated within'))}
+      ${toggle('i-multi', t('Reported by 2+ sources'), st.multi)}
+      ${toggle('i-cve', t('Linked to a CVE'), st.cve)}
     </div>
     <p class="count-line" id="icount" aria-live="polite"></p>
     <section class="panel"><div id="ilist"></div></section>
-    <p class="note">Types are assigned by keyword rules and clustering is automatic, so an entry can be misfiled or two events can be merged. The linked reports are the ground truth.</p>`;
+    <p class="note">${t('Types are assigned by keyword rules and clustering is automatic, so an entry can be misfiled or two events can be merged. The linked reports are the ground truth.')}</p>`;
 
   const setItems = pagedList(main.querySelector('#ilist'), incidentRow, {
     pageSize: 40,
-    emptyText: all.length ? 'Nothing matches these filters.' : 'No incident reports in this snapshot. News feeds could not be reached on the last run.',
+    emptyText: all.length ? t('Nothing matches these filters.') : t('No incident reports in this snapshot. News feeds could not be reached on the last run.'),
   });
   const countEl = main.querySelector('#icount');
 
@@ -71,7 +73,7 @@ export async function render(main, { query = null } = {}) {
     });
     out.sort(SORTS[st.sort][1]);
     setItems(out);
-    countEl.textContent = `${fmtNum(out.length)} of ${fmtNum(all.length)} shown`;
+    countEl.textContent = t('{n} of {total} shown', { n: fmtNum(out.length), total: fmtNum(all.length) });
     const { q, ...persist } = st;
     prefs.set('incidents', persist);
   };
@@ -114,11 +116,11 @@ export async function renderDetail(main, { id }) {
   if (!inc) {
     main.innerHTML = `
       <div class="page-head">
-        <p class="crumbs"><a href="#incidents">Incidents</a></p>
-        <h1>This incident is no longer listed</h1>
-        <p>Incidents drop out 30 days after their last report, and ids can change when new reports cause two entries to be merged.</p>
+        <p class="crumbs"><a href="#incidents">${t('Incidents')}</a></p>
+        <h1>${t('This incident is no longer listed')}</h1>
+        <p>${t('Incidents drop out 30 days after their last report, and ids can change when new reports cause two entries to be merged.')}</p>
       </div>
-      <p><a href="#incidents">Back to all incidents</a></p>`;
+      <p><a href="#incidents">${t('Back to all incidents')}</a></p>`;
     return;
   }
 
@@ -139,12 +141,30 @@ export async function renderDetail(main, { id }) {
     .map((x) => x.o);
 
   const spanDays = Math.max(0, Math.round((Date.parse(inc.lastSeen) - Date.parse(inc.firstSeen)) / 86_400_000));
+  const reports = plural(inc.reportCount, 'report');
   const facts = [
-    ['First reported', esc(fmtDate(inc.firstSeen)), esc(ago(inc.firstSeen))],
-    ['Latest report', esc(fmtDate(inc.lastSeen)), esc(ago(inc.lastSeen))],
-    ['Coverage', plural(inc.sourceCount, 'source'), `${plural(inc.reportCount, 'report')}${spanDays ? ` over ${spanDays} days` : ''}`],
-    ['Linked vulnerabilities', fmtNum(inc.cves.length), linked.some((r) => r.x) ? 'includes exploited flaws' : inc.cves.length ? 'named in the reports' : 'none named'],
+    [t('First reported'), esc(fmtDate(inc.firstSeen)), esc(ago(inc.firstSeen))],
+    [t('Latest report'), esc(fmtDate(inc.lastSeen)), esc(ago(inc.lastSeen))],
+    // {span} carries the day count with its unit for languages that inflect it.
+    [t('Coverage'), plural(inc.sourceCount, 'source'), spanDays ? t('{reports} over {n} days', { reports, n: spanDays, span: plural(spanDays, 'day') }) : reports],
+    [t('Linked vulnerabilities'), fmtNum(inc.cves.length), linked.some((r) => r.x) ? t('includes exploited flaws') : inc.cves.length ? t('named in the reports') : t('none named')],
   ];
+
+  // What the reports say about the damage. Only shown for fields the reports actually state.
+  const b = inc.breach;
+  const breachPanel = b
+    ? panel({
+        title: t('What was hit and what leaked'),
+        sub: esc(t('Read from the headlines and summaries of the reports below. Figures can change as the investigation goes on; the linked reports are the reference.')),
+        body: `<dl class="kv">
+          ${b.victim ? `<dt>${esc(t('Organisation'))}</dt><dd><strong>${esc(b.victim)}</strong></dd>` : ''}
+          <dt>${esc(t('Scale'))}</dt><dd>${b.affected ? `<strong>${esc(fmtNum(b.affected.count))}</strong> ${esc(affectedLabel(b.affected.unit))}` : esc(t('no figure reported'))}</dd>
+          <dt>${esc(t('Data exposed'))}</dt><dd>${b.data.length ? `<div class="chips">${b.data.map((d) => `<span class="chip data">${esc(t(d))}</span>`).join('')}</div>` : esc(t('not specified in the reports'))}</dd>
+          <dt>${esc(t('Entry route'))}</dt><dd>${b.vector ? esc(t(b.vector)) : esc(t('not specified in the reports'))}</dd>
+        </dl>`,
+      })
+    : '';
+  if (b?.affected) facts.splice(2, 0, [affectedLabel(b.affected.unit).replace(/^./, (ch) => ch.toUpperCase()), esc(fmtCompact(b.affected.count)), esc(t('as stated in the reports'))]);
 
   const byDay = new Map();
   for (const it of inc.items) {
@@ -154,22 +174,22 @@ export async function renderDetail(main, { id }) {
   }
   const timeline = `<ol class="timeline">${[...byDay]
     .map(
-      ([day, items], idx) => `<li${idx === 0 ? ' class="key"' : ''}><time>${esc(fmtDate(day))}${idx === 0 ? ' · first report' : ''}</time>
+      ([day, items], idx) => `<li${idx === 0 ? ' class="key"' : ''}><time>${idx === 0 ? t('{date} · first report', { date: esc(fmtDate(day)) }) : esc(fmtDate(day))}</time>
         <ul class="linklist" style="margin-top:4px">${items
-          .map((it) => `<li>${extLink(it.url, it.title)}<div class="src">${esc(srcName(it.src))}${it.lang && it.lang !== 'en' ? ` · ${esc(it.lang.toUpperCase())}` : ''}${it.discussion ? ` · ${extLink(it.discussion, 'discussion')}` : ''}</div></li>`)
+          .map((it) => `<li>${extLink(it.url, it.title)}<div class="src">${esc(srcName(it.src))}${it.lang && it.lang !== 'en' ? ` · ${esc(it.lang.toUpperCase())}` : ''}${it.discussion ? ` · ${extLink(it.discussion, t('discussion'))}` : ''}</div></li>`)
           .join('')}</ul></li>`,
     )
-    .join('')}</ol>${inc.reportCount > inc.items.length ? `<p class="note">${inc.reportCount - inc.items.length} further reports are not shown.</p>` : ''}`;
+    .join('')}</ol>${inc.reportCount > inc.items.length ? `<p class="note">${t('{n} further reports are not shown.', { n: inc.reportCount - inc.items.length })}</p>` : ''}`;
 
   const sourceCounts = new Map();
   for (const it of inc.items) sourceCounts.set(it.src, (sourceCounts.get(it.src) || 0) + 1);
   const sourcesList = [...sourceCounts].sort((a, b) => b[1] - a[1]).map(([s, n]) => `<span class="chip">${esc(srcName(s))}${n > 1 ? ` ×${n}` : ''}</span>`).join('');
 
-  const types = [typeChip(inc.type), ...inc.types.map((t) => `<span class="chip">${esc(TYPE_LABEL[t] || t)}</span>`)];
+  const types = [typeChip(inc.type), ...inc.types.map((type) => `<span class="chip">${esc(TYPE_LABEL[type] || type)}</span>`)];
 
   main.innerHTML = `
     <div class="detail-head">
-      <p class="crumbs"><a href="#incidents">Incidents</a> / ${esc(TYPE_LABEL[inc.type] || inc.type)}</p>
+      <p class="crumbs"><a href="#incidents">${t('Incidents')}</a> / ${esc(TYPE_LABEL[inc.type] || inc.type)}</p>
       <h1>${esc(inc.title)}</h1>
       <div class="chips">${types.join('')}</div>
       ${inc.summary ? `<p class="lede">${esc(inc.summary)}</p>` : ''}
@@ -177,22 +197,23 @@ export async function renderDetail(main, { id }) {
     <div class="facts">${facts.map(([label, value, note]) => `<div class="fact"><span class="fact-label">${esc(label)}</span><span class="fact-value">${value}</span><span class="fact-note">${note}</span></div>`).join('')}</div>
     <div class="grid split">
       <div class="stack">
+        ${breachPanel}
         ${
           inc.cves.length
             ? panel({
-                title: 'Vulnerabilities involved',
-                sub: 'CVEs named in the reports, with their current exploitation status.',
-                body: `${linked.length ? `<div class="rows">${linked.map(vulnRow).join('')}</div>` : ''}${unlinked.length ? `<p class="note" style="padding:10px 16px 4px">Also named: ${unlinked.map((c) => extLink(`https://www.cve.org/CVERecord?id=${c}`, c, 'mono')).join(', ')}</p>` : ''}`,
+                title: t('Vulnerabilities involved'),
+                sub: t('CVEs named in the reports, with their current exploitation status.'),
+                body: `${linked.length ? `<div class="rows">${linked.map(vulnRow).join('')}</div>` : ''}${unlinked.length ? `<p class="note" style="padding:10px 16px 4px">${t('Also named: {list}', { list: unlinked.map((c) => extLink(`https://www.cve.org/CVERecord?id=${c}`, c, 'mono')).join(', ') })}</p>` : ''}`,
                 flush: true,
               })
             : ''
         }
-        ${panel({ title: 'Reports, oldest first', sub: 'How the story developed. Open the original reports for the full picture.', body: timeline })}
+        ${panel({ title: t('Reports, oldest first'), sub: t('How the story developed. Open the original reports for the full picture.'), body: timeline })}
         ${
           inc.official.length
             ? panel({
-                title: 'Official advisories',
-                sub: 'CERT and vendor advisories that reference the same CVEs.',
+                title: t('Official advisories'),
+                sub: t('CERT and vendor advisories that reference the same CVEs.'),
                 body: `<ul class="linklist">${inc.official.map((a) => `<li>${extLink(a.url, a.title)}<div class="src">${esc(srcName(a.src))} · ${esc(fmtDate(a.date))}</div></li>`).join('')}</ul>`,
               })
             : ''
@@ -202,14 +223,14 @@ export async function renderDetail(main, { id }) {
         ${
           inc.entities.length
             ? panel({
-                title: 'Named in the coverage',
-                sub: 'Organisations, products and actors that appear in the headlines. Being named does not mean being at fault.',
+                title: t('Named in the coverage'),
+                sub: t('Organisations, products and actors that appear in the headlines. Being named does not mean being at fault.'),
                 body: `<div class="chips">${inc.entities.map((e) => `<span class="chip">${esc(e)}</span>`).join('')}</div>`,
               })
             : ''
         }
-        ${panel({ title: 'Sources', body: `<div class="chips">${sourcesList}</div><p class="note" style="margin-top:10px">Last updated ${esc(fmtDateTime(inc.lastSeen))}.</p>` })}
-        ${related.length ? panel({ title: 'Related incidents', sub: 'Share a CVE or a named organisation or product.', body: `<div class="rows">${related.map(incidentRow).join('')}</div>`, flush: true }) : ''}
+        ${panel({ title: t('Sources'), body: `<div class="chips">${sourcesList}</div><p class="note" style="margin-top:10px">${t('Last updated {date}.', { date: esc(fmtDateTime(inc.lastSeen)) })}</p>` })}
+        ${related.length ? panel({ title: t('Related incidents'), sub: t('Share a CVE or a named organisation or product.'), body: `<div class="rows">${related.map(incidentRow).join('')}</div>`, flush: true }) : ''}
       </div>
     </div>`;
 }

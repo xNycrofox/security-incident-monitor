@@ -1,5 +1,6 @@
 import { classify, INCIDENT_TYPES } from './classify.mjs';
 import { shortHash, truncate } from '../lib/text.mjs';
+import { breachFacts } from './breachfacts.mjs';
 
 const STOPWORDS = new Set(
   `a an and are as at be been but by can could did do does for from had has have he her his how i if in into is it its
@@ -120,7 +121,7 @@ function topEntities(members, limit = 6) {
  * reports naming the same CVE in the same week almost always cover one story.
  */
 export function clusterArticles(articles, feedsById, opts = {}) {
-  const { threshold = 0.44, cveThreshold = 0.2, nameThreshold = 0.3, maxGapDays = 5 } = opts;
+  const { threshold = 0.44, cveThreshold = 0.2, nameThreshold = 0.3, victimThreshold = 0.1, maxGapDays = 5 } = opts;
   const docs = articles
     .slice()
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : 1))
@@ -246,6 +247,22 @@ export function clusterArticles(articles, feedsById, opts = {}) {
     }
   });
   mergeWithin(nameIndex.values(), nameThreshold, Math.min(gapMs, 3 * 86_400_000));
+
+  // Two breach headlines that name the same organisation within a few days are
+  // almost always the same breach, even when the wording differs a lot.
+  const victimIndex = new Map();
+  clusters.forEach((c, ci) => {
+    for (const d of c.members) {
+      if (d.a.type !== 'breach' && !(d.a.types || []).includes('breach')) continue;
+      const victim = victimOf(d.a.title);
+      if (!victim) continue;
+      const key = victim.toLowerCase();
+      let set = victimIndex.get(key);
+      if (!set) victimIndex.set(key, (set = new Set()));
+      set.add(ci);
+    }
+  });
+  mergeWithin(victimIndex.values(), victimThreshold, gapMs);
   const merged = new Map();
   clusters.forEach((c, i) => {
     const root = find(i);
@@ -274,11 +291,70 @@ const ROUNDUP_PATTERNS = [
 
 export const isRoundup = (title) => ROUNDUP_PATTERNS.some((re) => re.test(title || ''));
 
+const VICTIM_TRIGGER = /^(breach(ed|es)?|hack(ed)?|leak(s|ed)?|confirms?|disclos(es|ed)|warns?|suffers?|admits?|says|reports?|notif(y|ies)|investigat(es|ing)|links|hit|pays|faces|cyberattack|datenleck|datenpanne)$/i;
+const VICTIM_LEADIN = /^(data|security|customer|payroll)$/i;
+const AFTER_EVENT = /^(breach|hack|attack|cyberattack|intrusion|leak|incident|datenleck|datenpanne|cyberangriff|hackerangriff|angriff)$/i;
+const AFTER_PREP = /^(at|of|on|against|bei|auf)$/i;
+const NAME_WORD = /^[\p{Lu}\d][\p{L}\p{N}.&'’-]*$/u;
+const NAME_JOIN = /^(of|de|der|und|and|&)$/;
+const NAME_END = /^(exposes?|exposed|affects?|impacts?|leaks?|hits?|confirms?|discloses?|after|amid|as|data|customers?|users?|systems?|accounts?|breach|hack|attack)$/i;
+
+// Title-case headlines capitalise everything, so these are checked by word.
+// The subject of such a headline is the attacker or an authority, not a victim.
+const NOT_VICTIM = /^(hackers?|attackers?|scammers?|criminals?|cybercriminals?|spies|gang|gangs|group|groups|actors?|researchers?|experts?|police|feds|fbi|cisa|europol|interpol|regulators?|court|judge|lawmakers?|senators?|doj|cyberattacks?|attacks?|can|could|may|will|issues?|urges?|urging|first-ever|fake|how|why|what|when|ai|chinese|russian|iranian|korean|state-sponsored)$/i;
+// Names that begin with "New"; elsewhere a leading "New" is just an adjective.
+const PLACE_AFTER_NEW = /^(Zealand|York|Jersey|Mexico|Hampshire|Orleans|South|Delhi|Brunswick|Caledonia|Balance|Relic)$/;
+
+function cleanName(words) {
+  const out = words.slice();
+  while (out.length && (VICTIM_LEADIN.test(out[out.length - 1]) || NAME_JOIN.test(out[out.length - 1]))) out.pop();
+  while (out.length && ENTITY_STOP.has(out[0]) && !(out[0] === 'New' && PLACE_AFTER_NEW.test(out[1] || ''))) out.shift();
+  const name = out.join(' ').replace(/[,:;]+$/, '');
+  return name.length >= 2 && !/^\d+$/.test(name) && NAME_WORD.test(out[0] || '') ? name : null;
+}
+
+/** The organisation a breach headline is about, when the headline names one in a recognisable position. */
+export function victimOf(title) {
+  const words = String(title || '').split(/\s+/).filter(Boolean);
+  // "Konami breach impacts…", "Deloitte Payroll Breach Exposes…", "Booking.com warns of…"
+  const at = words.findIndex((w) => VICTIM_TRIGGER.test(w.replace(/[,:;]+$/, '')));
+  if (at > 0 && at <= 5) {
+    const head = words.slice(0, at);
+    const named = head.every((w) => NAME_WORD.test(w) || NAME_JOIN.test(w) || VICTIM_LEADIN.test(w));
+    const subjectIsVictim = !head.some((w) => NOT_VICTIM.test(w));
+    if (named && subjectIsVictim) {
+      const name = cleanName(head);
+      if (name) return name;
+    }
+  }
+  // "Datenleck bei Flaconi", "Cyberangriff auf Orlen", "breach at Acme exposes…"
+  for (let i = 0; i < words.length - 2; i++) {
+    if (!AFTER_EVENT.test(words[i]) || !AFTER_PREP.test(words[i + 1])) continue;
+    const tail = [];
+    for (const w of words.slice(i + 2, i + 7)) {
+      const bare = w.replace(/[,:;.]+$/, '');
+      if (NAME_END.test(bare) || !(NAME_WORD.test(bare) || (tail.length && NAME_JOIN.test(bare)))) break;
+      tail.push(bare);
+      if (/[,:;.]$/.test(w)) break;
+    }
+    const name = cleanName(tail);
+    if (name) return name;
+  }
+  return null;
+}
+
+const FACT_TYPES = new Set(['breach', 'ransomware', 'supply-chain', 'disruption']);
+
 const COMMENTARY_PATTERNS = [
   /^(how|why|what|when|where|should|can|is|are|do|does)\b/i,
   /^(\d+|five|six|seven|eight|nine|ten) (ways|tips|steps|things|reasons|lessons|best)\b/i,
   /\b(explained|lessons learned|best practices|buyer'?s guide|what you need to know|what to know|q&a|interview|opinion)\b/i,
   /\b(show|episode|ep\.?\s?\d+)\s*[:#]/i,
+  // Statistics and public guidance read like incidents but describe none in particular.
+  /\b\d{1,3}\s?% of\b/i,
+  /\b(survey|study|research|report) (finds|shows|reveals|suggests|says)\b/i,
+  /\bwarning\b[^.]*\burg(es|ing)\b/i,
+  /strafmaß|gesetzentwurf|\b(sentenc(e|es|ed|ing)|penalt(y|ies)|bill would)\b/i,
   /^(beyond|rethinking|understanding|introducing|announcing|collaborating|building|securing|protecting)\b/i,
 ];
 
@@ -343,7 +419,11 @@ export function buildIncidents(articles, { feedsById, advisories, vulnHeat, expl
     }
     // "other" only wins when no member says anything more specific.
     if (typeVotes.size > 1) typeVotes.delete('other');
-    let type = [...typeVotes].sort((a, b) => b[1] - a[1] || (TYPE_WEIGHT[b[0]] || 0) - (TYPE_WEIGHT[a[0]] || 0))[0][0];
+    const ranked = [...typeVotes].sort((a, b) => b[1] - a[1] || (TYPE_WEIGHT[b[0]] || 0) - (TYPE_WEIGHT[a[0]] || 0)).map(([t]) => t);
+    // An incident type needs at least one headline that says so outright; a
+    // passing mention in the teaser text of an opinion piece does not make an event.
+    const backed = (t) => !INCIDENT_TYPES.has(t) || members.some((m) => m.type === t && m.strong);
+    let type = ranked.find(backed) || 'other';
     const focusedCves = new Set(members.filter((m) => m.cves.length <= 3).flatMap((m) => m.cves));
     if (type === 'vulnerability') {
       // A flaw that is being attacked is an exploitation story, however the headlines phrase it.
@@ -412,9 +492,22 @@ export function buildIncidents(articles, { feedsById, advisories, vulnHeat, expl
     const secondary = new Set();
     for (const m of members) for (const t of [m.type, ...(m.types || [])]) if (t !== type && t !== 'other') secondary.add(t);
 
+    let breach = null;
+    if (FACT_TYPES.has(type)) {
+      const facts = breachFacts(members);
+      const votes = new Map();
+      for (const m of members) {
+        const v = victimOf(m.title);
+        if (v) votes.set(v, (votes.get(v) || 0) + 1);
+      }
+      const victim = [...votes].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0]?.[0] || null;
+      if (victim || facts.affected || facts.data.length) breach = { victim, ...facts };
+    }
+
     incidents.push({
       id,
       title: lead.title,
+      ...(breach ? { breach } : {}),
       summary: truncate(summarySource.summary || '', 420),
       type,
       types: [...secondary].slice(0, 4),

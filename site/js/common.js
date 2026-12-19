@@ -1,22 +1,23 @@
 // Row renderers and list plumbing shared by several views.
 import {
-  esc, safeUrl, extLink, ago, fmtDate, fmtDateShort, dueLabel, daysSince, sevOf, sevChip, heatBox, typeChip,
+  esc, safeUrl, extLink, ago, fmtDate, fmtDateShort, fmtCompact, dueLabel, daysSince, sevOf, sevChip, heatBox, typeChip,
   srcName, pct, plural, EXPLOIT_BITS,
 } from './lib.js';
+import { t } from './i18n.js';
 
 export function vulnRow(r) {
   const chips = [sevChip(r.s)];
-  if (r.k) chips.push(`<span class="chip flag kev">Exploited · KEV ${esc(fmtDateShort(r.k))}</span>`);
-  else if (r.x) chips.push('<span class="chip flag kev">Exploited in the wild</span>');
-  if (r.r) chips.push('<span class="chip flag kev">Ransomware use</span>');
-  const exploits = EXPLOIT_BITS.filter(([bit]) => r.xp & bit).map(([, label]) => label);
+  if (r.k) chips.push(`<span class="chip flag kev">${esc(t('Exploited · KEV {date}', { date: fmtDateShort(r.k) }))}</span>`);
+  else if (r.x) chips.push(`<span class="chip flag kev">${esc(t('Exploited in the wild'))}</span>`);
+  if (r.r) chips.push(`<span class="chip flag kev">${esc(t('Ransomware use'))}</span>`);
+  const exploits = EXPLOIT_BITS.filter(([bit]) => r.xp & bit).map(([, label]) => t(label));
   if (exploits.length) chips.push(`<span class="chip flag high" title="${esc(exploits.join(', '))}">${esc(exploits.length > 1 ? `${exploits[0]} +${exploits.length - 1}` : exploits[0])}</span>`);
-  if (r.e !== null && r.e >= 0.1) chips.push(`<span class="chip" title="Probability of exploitation in the next 30 days">EPSS ${pct(r.e)}</span>`);
+  if (r.e !== null && r.e >= 0.1) chips.push(`<span class="chip" title="${esc(t('Probability of exploitation in the next 30 days'))}">EPSS ${pct(r.e)}</span>`);
   if (r.m) chips.push(`<span class="chip accent">${plural(r.m, 'report')}</span>`);
   const subject = [r.v, r.p].filter(Boolean).join(' · ');
   const side = [];
   if (r.kd && daysSince(r.kd) < 30) side.push(`<span>${esc(dueLabel(r.kd))}</span>`);
-  side.push(`<span>${r.d ? `published ${esc(fmtDate(r.d))}` : 'publication date unknown'}</span>`);
+  side.push(`<span>${r.d ? esc(t('published {date}', { date: fmtDate(r.d) })) : esc(t('publication date unknown'))}</span>`);
   return `<a class="row ${sevOf(r.s)}" href="#${esc(r.id.toLowerCase())}">
     ${heatBox(r.h)}
     <div>
@@ -28,20 +29,70 @@ export function vulnRow(r) {
   </a>`;
 }
 
-export function incidentRow(i) {
+const sourceLine = (i) => {
   const names = i.srcs.map(srcName);
-  const srcText = names.length > 3 ? `${names.slice(0, 3).join(', ')} +${i.sourceCount - 3} more` : names.join(', ');
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} ${t('+{n} more', { n: i.sourceCount - 3 })}` : names.join(', ');
+};
+
+// Unit words come from the collector; each maps to a full phrase so languages
+// with different word order can translate it as a whole.
+const AFFECTED_LABEL = {
+  people: 'people affected',
+  customers: 'customers affected',
+  users: 'users affected',
+  accounts: 'accounts affected',
+  patients: 'patients affected',
+  employees: 'employees affected',
+  records: 'records exposed',
+};
+export const affectedLabel = (unit) => t(AFFECTED_LABEL[unit] || AFFECTED_LABEL.people);
+
+/** Chips for what a breach exposed and how the attackers got in. */
+export function breachChips(breach, { max = 5 } = {}) {
+  if (!breach) return [];
+  const chips = breach.data.slice(0, max).map((d) => `<span class="chip data">${esc(t(d))}</span>`);
+  if (breach.data.length > max) chips.push(`<span class="chip">+${breach.data.length - max}</span>`);
+  if (breach.vector) chips.push(`<span class="chip" title="${esc(t('How the attackers got in, as reported'))}">${esc(t('via'))} ${esc(t(breach.vector))}</span>`);
+  return chips;
+}
+
+export function incidentRow(i) {
   const chips = [typeChip(i.type), ...i.cves.slice(0, 3).map((c) => `<span class="chip mono">${esc(c)}</span>`)];
   if (i.cves.length > 3) chips.push(`<span class="chip">+${i.cves.length - 3}</span>`);
-  if (i.official) chips.push('<span class="chip flag ok">Official advisory</span>');
+  if (i.breach?.affected) chips.push(`<span class="chip accent">${esc(fmtCompact(i.breach.affected.count))} ${esc(affectedLabel(i.breach.affected.unit))}</span>`);
+  chips.push(...breachChips(i.breach, { max: 3 }));
+  if (i.official) chips.push(`<span class="chip flag ok">${esc(t('Official advisory'))}</span>`);
   return `<a class="row plain" href="#inc-${esc(i.id)}">
     <div>
       <div class="row-title">${esc(i.title)}</div>
       ${i.summary ? `<div class="row-summary">${esc(i.summary)}</div>` : ''}
       <div class="chips">${chips.join('')}</div>
-      <div class="row-meta">${esc(srcText)}</div>
+      <div class="row-meta">${esc(sourceLine(i))}</div>
     </div>
     <div class="row-side"><span><strong>${plural(i.sourceCount, 'source')}</strong></span><span>${esc(ago(i.lastSeen))}</span></div>
+  </a>`;
+}
+
+/**
+ * Incident as a breach-board line: the organisation hit, the number of people
+ * affected and the kinds of data exposed, when the reports state them.
+ */
+export function breachRow(i) {
+  const b = i.breach || { victim: null, affected: null, data: [], vector: null };
+  const chips = [];
+  if (i.type !== 'breach') chips.push(typeChip(i.type));
+  chips.push(...breachChips(b, { max: 6 }));
+  const count = b.affected
+    ? `<span class="b-num">${esc(fmtCompact(b.affected.count))}</span><span class="b-unit">${esc(affectedLabel(b.affected.unit))}</span>`
+    : `<span class="b-num na">–</span><span class="b-unit">${esc(t('no figure reported'))}</span>`;
+  return `<a class="row breach" href="#inc-${esc(i.id)}">
+    <div>
+      ${b.victim ? `<div class="b-victim">${esc(b.victim)}</div><div class="b-title">${esc(i.title)}</div>` : `<div class="row-title">${esc(i.title)}</div>`}
+      ${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}
+      <div class="row-meta">${esc(sourceLine(i))}</div>
+    </div>
+    <div class="b-count">${count}</div>
+    <div class="row-side"><span><strong>${plural(i.sourceCount, 'source')}</strong></span><span>${esc(fmtDateShort(i.firstSeen))}</span><span>${esc(ago(i.lastSeen))}</span></div>
   </a>`;
 }
 
@@ -49,9 +100,9 @@ export function articleRow(a, { showType = true } = {}) {
   const chips = [];
   if (showType && a.type && a.type !== 'other') chips.push(typeChip(a.type));
   for (const c of (a.cves || []).slice(0, 3)) chips.push(`<a class="chip mono" href="#${esc(c.toLowerCase())}">${esc(c)}</a>`);
-  if ((a.cves || []).length > 3) chips.push(`<span class="chip">+${a.cves.length - 3} CVEs</span>`);
-  if (a.inc) chips.push(`<a class="chip accent" href="#inc-${esc(a.inc)}">Incident page</a>`);
-  if (a.discussion) chips.push(extLink(a.discussion, 'Discussion', 'chip'));
+  if ((a.cves || []).length > 3) chips.push(`<span class="chip">${esc(t('+{n} CVEs', { n: a.cves.length - 3 }))}</span>`);
+  if (a.inc) chips.push(`<a class="chip accent" href="#inc-${esc(a.inc)}">${esc(t('Incident page'))}</a>`);
+  if (a.discussion) chips.push(extLink(a.discussion, t('Discussion'), 'chip'));
   return `<div class="row plain">
     <div>
       <div class="row-title"><a href="${safeUrl(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.title)}</a></div>
@@ -62,8 +113,8 @@ export function articleRow(a, { showType = true } = {}) {
   </div>`;
 }
 
-export const panel = ({ title, sub = '', more = '', body = '', flush = false, id = '' }) => `
-  <section class="panel"${id ? ` id="${esc(id)}"` : ''}>
+export const panel = ({ title, sub = '', more = '', body = '', flush = false, id = '', cls = '' }) => `
+  <section class="panel${cls ? ` ${esc(cls)}` : ''}"${id ? ` id="${esc(id)}"` : ''}>
     <div class="panel-head"><h2>${esc(title)}</h2>${more}</div>
     ${sub ? `<p class="panel-sub">${sub}</p>` : ''}
     <div class="panel-body${flush ? ' flush' : ''}">${body}</div>
@@ -73,7 +124,7 @@ export const panel = ({ title, sub = '', more = '', body = '', flush = false, id
  * Render a long list in pages with a "Show more" button.
  * Returns a function that swaps in a new item set.
  */
-export function pagedList(container, rowFn, { pageSize = 60, emptyText = 'Nothing matches these filters.' } = {}) {
+export function pagedList(container, rowFn, { pageSize = 60, emptyText = t('Nothing matches these filters.') } = {}) {
   let items = [];
   let shown = 0;
   const rows = document.createElement('div');
@@ -91,7 +142,7 @@ export function pagedList(container, rowFn, { pageSize = 60, emptyText = 'Nothin
     rows.insertAdjacentHTML('beforeend', next.map(rowFn).join(''));
     shown += next.length;
     moreWrap.hidden = shown >= items.length;
-    btn.textContent = `Show ${Math.min(pageSize, items.length - shown)} more (${items.length - shown} remaining)`;
+    btn.textContent = t('Show {n} more ({rest} remaining)', { n: Math.min(pageSize, items.length - shown), rest: items.length - shown });
   };
   btn.addEventListener('click', append);
 
@@ -124,4 +175,4 @@ export const segHtml = (id, options, current, label) =>
     .join('')}</div>`;
 
 export const sourceUnavailable = (name) =>
-  `<p class="empty">No data from ${esc(name)} in this snapshot. The source could not be reached on the last run; see <a href="#sources">Sources</a> for its status.</p>`;
+  `<p class="empty">${esc(t('No data from {name} in this snapshot. The source could not be reached on the last run.', { name }))} <a href="#sources">${esc(t('Source status'))}</a></p>`;

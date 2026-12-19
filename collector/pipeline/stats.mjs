@@ -27,6 +27,8 @@ const between = (iso, now, from, to) => {
   return age > from * DAY && age <= to * DAY;
 };
 
+const truncateName = (s) => (s.length > 38 ? `${s.slice(0, 36).trimEnd()}…` : s);
+
 export function slimIncident(i) {
   return {
     id: i.id,
@@ -43,6 +45,7 @@ export function slimIncident(i) {
     entities: i.entities,
     srcs: [...new Set(i.items.map((x) => x.src))].slice(0, 8),
     official: i.official.length,
+    ...(i.breach ? { breach: i.breach } : {}),
   };
 }
 
@@ -138,6 +141,64 @@ export function buildOverview({ vulns, incidents, kev, nvdSeen, nvdCoveredFrom, 
     cveDays: cveDailyTrimmed.length,
   };
 
+  // Daily counts for the last 14 days, oldest first, for the tile sparklines.
+  const days14 = lastDays(now, 14);
+  const series = (dates) => {
+    const counts = new Map(days14.map((d) => [d, 0]));
+    for (const d of dates) {
+      const key = (d || '').slice(0, 10);
+      if (counts.has(key)) counts.set(key, counts.get(key) + 1);
+    }
+    return [...counts.values()];
+  };
+  const breachIncidents = incidents.filter((i) => i.type === 'breach');
+  const spark = {
+    days: days14,
+    incidents: series(realIncidents.map((i) => i.firstSeen)),
+    breaches: series(breachIncidents.map((i) => i.firstSeen)),
+    kev: series(kev.map((k) => k.added)),
+    cve: series(nvdEntries.map(([d]) => d)),
+    crit: series(nvdEntries.filter(([, s]) => s === 'critical').map(([d]) => d)),
+    ransom: series(ransomware.map((r) => r.discovered)),
+    malware: series(malware.map((m) => m.published)),
+  };
+
+  const breach30 = breachIncidents.filter((i) => within(i.firstSeen, now, 30));
+  const breachByDay = new Map(days30.map((d) => [d, { day: d, reported: 0 }]));
+  for (const i of breachIncidents) {
+    const row = breachByDay.get(i.firstSeen.slice(0, 10));
+    if (row) row.reported++;
+  }
+  const withCount = incidents.filter((i) => i.breach?.affected && within(i.firstSeen, now, 30));
+  kpis.breach7 = count(breachIncidents, 'firstSeen', -1, 7);
+  kpis.breach30 = breach30.length;
+  kpis.affected30 = withCount.reduce((n, i) => n + i.breach.affected.count, 0);
+  kpis.affectedIncidents30 = withCount.length;
+
+  const typeMix = (days) => {
+    const counts = topCounts(incidents.filter((i) => INCIDENT_TYPES.has(i.type) && within(i.firstSeen, now, days)).map((i) => i.type), 12);
+    return counts.map((c) => ({ type: c.name, count: c.count }));
+  };
+
+  const sevDist = { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 };
+  const epssDist = [0, 0, 0, 0, 0];
+  const exploitAvail = { metasploit: 0, nuclei: 0, exploitdb: 0, poc: 0 };
+  for (const r of rows) {
+    const sev = r.s == null ? 'unknown' : r.s >= 9 ? 'critical' : r.s >= 7 ? 'high' : r.s >= 4 ? 'medium' : 'low';
+    sevDist[sev]++;
+    if (r.e != null) epssDist[r.e < 0.01 ? 0 : r.e < 0.1 ? 1 : r.e < 0.5 ? 2 : r.e < 0.9 ? 3 : 4]++;
+    if (r.xp & 1) exploitAvail.metasploit++;
+    if (r.xp & 2) exploitAvail.nuclei++;
+    if (r.xp & 4) exploitAvail.exploitdb++;
+    if (r.xp & 8) exploitAvail.poc++;
+  }
+
+  const wire = articles
+    .filter((a) => Date.parse(a.date) <= now + DAY)
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 40)
+    .map((a) => ({ date: a.date, src: a.src, type: a.type, title: a.title, url: a.url, official: a.kind === 'cert' || a.kind === 'vendor' }));
+
   const today = dayStr(now);
   const dueSoon = rows
     .filter((r) => r.kd && r.kd >= dayStr(now - 3 * DAY) && r.kd <= dayStr(now + 21 * DAY))
@@ -155,7 +216,32 @@ export function buildOverview({ vulns, incidents, kev, nvdSeen, nvdCoveredFrom, 
       .filter((i) => within(i.lastSeen, now, 10))
       .slice(0, 12)
       .map(slimIncident),
+    spark,
+    wire,
+    breaches: breachIncidents
+      .filter((i) => within(i.lastSeen, now, 14))
+      .sort((a, b) => (a.lastSeen < b.lastSeen ? 1 : -1))
+      .slice(0, 12)
+      .map(slimIncident),
+    dist: {
+      severity: sevDist,
+      epss: epssDist,
+      exploits: exploitAvail,
+      exploited: rows.filter((r) => r.k || r.x).length,
+      ransomwareUse: rows.filter((r) => r.r).length,
+    },
     charts: {
+      typeMix7: typeMix(7),
+      typeMix30: typeMix(30),
+      breachDaily: [...breachByDay.values()],
+      breachLargest: withCount
+        .slice()
+        .sort((a, b) => b.breach.affected.count - a.breach.affected.count)
+        .slice(0, 10)
+        .map((i) => ({ id: i.id, name: i.breach.victim || truncateName(i.title), count: i.breach.affected.count, unit: i.breach.affected.unit })),
+      breachData: topCounts(breach30.flatMap((i) => i.breach?.data || []), 10),
+      breachVectors: topCounts(breach30.map((i) => i.breach?.vector), 8),
+      sourceActivity: topCounts(articles.filter((a) => within(a.date, now, 7)).map((a) => a.src), 12),
       cveDaily: cveDailyTrimmed,
       kevMonthly: [...kevByMonth.values()],
       incidentDaily: { types: incidentTypes, rows: [...incByDay.values()] },
