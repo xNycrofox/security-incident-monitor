@@ -2,7 +2,7 @@ import { gunzipSync } from 'node:zlib';
 import { spawn } from 'node:child_process';
 
 const DEFAULT_UA =
-  process.env.PWNORAMA_USER_AGENT || 'Pwnorama/0.1 (open security feed aggregator)';
+  process.env.PWNORAMA_USER_AGENT || 'Pwnorama/0.2 (open security feed aggregator)';
 
 export class HttpError extends Error {
   constructor(message, status) {

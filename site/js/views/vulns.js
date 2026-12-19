@@ -1,5 +1,6 @@
-import { load, esc, fmtNum, daysSince, matcher, debounce, prefs } from '../lib.js';
-import { vulnRow, pagedList, segmented, segHtml } from '../common.js';
+import { load, esc, fmtNum, daysSince, matcher, debounce, prefs, download, EXPLOIT_BITS } from '../lib.js';
+import { vulnRow, pagedList, segmented, segHtml, exportButton } from '../common.js';
+import { toCsv } from '../cite.js';
 import { t } from '../i18n.js';
 
 // Labels stay in English here and are translated where the options are rendered.
@@ -44,7 +45,7 @@ export async function render(main, { mode = 'all', query = null } = {}) {
           : t('{n} tracked vulnerabilities: everything confirmed as exploited, critical CVEs from the last 30 days, remotely exploitable high-severity CVEs from the last 10 days, and anything named in current reporting.', { n: fmtNum(rows.length) })
       }</p>
     </div>
-    <div class="filters" role="search">
+    <div class="filters" role="group" aria-label="${esc(t('Filter'))}">
       <label class="sr" for="vq">${t('Filter')}</label>
       <input type="search" id="vq" placeholder="${esc(t('Filter by CVE id, vendor, product or keyword'))}" value="${esc(st.q)}" autocomplete="off" spellcheck="false">
       <label class="sr" for="vvendor">${t('Vendor')}</label>
@@ -63,12 +64,22 @@ export async function render(main, { mode = 'all', query = null } = {}) {
       ${toggle('f-remote', t('Remote, no login needed'), st.remote)}
       ${toggle('f-news', t('In the news'), st.news)}
       <button type="button" class="linkbtn" id="f-reset">${t('Reset filters')}</button>
+      ${exportButton('vcsv')}
     </div>
     <p class="count-line" id="vcount" aria-live="polite"></p>
     <section class="panel"><div id="vlist"></div></section>`;
 
   const setItems = pagedList(main.querySelector('#vlist'), vulnRow, { pageSize: 60 });
   const countEl = main.querySelector('#vcount');
+  let shown = [];
+  main.querySelector('#vcsv').addEventListener('click', () => {
+    const columns = ['cve', 'title', 'vendor', 'product', 'published', 'cvss', 'epss', 'exploited', 'kev_added', 'kev_due', 'ransomware_use', 'public_exploits', 'mentions_30d', 'heat', 'cwe'];
+    const rowsOut = shown.map((r) => [
+      r.id, r.t, r.v, r.p, r.d, r.s, r.e, r.x ? 'yes' : 'no', r.k, r.kd, r.r ? 'yes' : 'no',
+      EXPLOIT_BITS.filter(([bit]) => r.xp & bit).map(([, name]) => name).join('; '), r.m, r.h, r.c,
+    ]);
+    download(`pwnorama-${mode === 'exploited' ? 'exploited' : 'vulnerabilities'}.csv`, toCsv(columns, rowsOut), 'text/csv');
+  });
 
   const apply = () => {
     const match = matcher(st.q);
@@ -94,6 +105,7 @@ export async function render(main, { mode = 'all', query = null } = {}) {
       return match(`${r.id} ${r.t} ${r.v} ${r.p} ${r.c || ''}`);
     });
     out.sort(SORTS[st.sort][1]);
+    shown = out;
     setItems(out);
     countEl.textContent = t('{n} of {total} shown', { n: fmtNum(out.length), total: fmtNum(base.length) });
     const { q, ...persist } = st;

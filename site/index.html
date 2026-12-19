@@ -7,6 +7,24 @@
 <meta name="claude:search" content="Pwnorama is an open security incident and vulnerability monitor. It aggregates exploited-vulnerability catalogues, CVE records, CERT and vendor advisories, ransomware leak-site claims, malicious package reports and security news into one dashboard. Browse hot vulnerabilities and incidents, open a detail page for each, and view trends. Also known as a CVE tracker, threat dashboard or security news aggregator.">
 <meta name="description" content="Open security incident and vulnerability monitor: exploited vulnerabilities, incidents, ransomware claims, malicious packages and advisories in one place.">
 <meta name="color-scheme" content="dark light">
+<meta name="citation_title" content="Pwnorama: open security incident and vulnerability monitor">
+<meta name="citation_author" content="Pwnorama contributors">
+<meta name="DC.type" content="Dataset">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "Pwnorama: open security incident and vulnerability monitor",
+  "description": "Security incidents grouped from public reporting, with a permanent archive of incident records, plus tracked vulnerabilities with exploitation status. Updated every few minutes from official catalogues, CERT and vendor advisories, leak-site trackers and the security press.",
+  "keywords": ["security incidents", "data breaches", "vulnerabilities", "CVE", "ransomware", "supply chain", "open data"],
+  "isAccessibleForFree": true,
+  "creator": { "@type": "Organization", "name": "Pwnorama contributors" },
+  "distribution": [
+    { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "data/archive/index.json" },
+    { "@type": "DataDownload", "encodingFormat": "application/atom+xml", "contentUrl": "feeds/incidents.xml" }
+  ]
+}
+</script>
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Security incidents" href="feeds/incidents.xml">
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Breaches and data exposures" href="feeds/incidents-breach.xml">
 <link rel="alternate" type="application/atom+xml" title="Pwnorama – Newly exploited vulnerabilities" href="feeds/exploited.xml">
@@ -51,12 +69,21 @@
       <a href="#advisories" data-view="advisories" data-i18n="Advisories">Advisories</a>
       <a href="#news" data-view="news" data-i18n="News">News</a>
       <a href="#trends" data-view="trends" data-i18n="Trends">Trends</a>
+      <a href="#archive" data-view="archive" data-i18n="Archive">Archive</a>
       <a href="#sources" data-view="sources" data-i18n="Sources">Sources</a>
+      <a href="#about" data-view="about" data-i18n="About">About</a>
     </div>
   </nav>
 </header>
 <main id="main" tabindex="-1">
   <p class="loading" data-i18n="Loading data…">Loading data…</p>
+  <noscript>
+    <div class="page-head">
+      <h1>Pwnorama</h1>
+      <p>The dashboard needs JavaScript. The incident archive and the feeds work without it.</p>
+      <p><a href="incident/">Incident archive as plain pages</a> · <a href="feeds/incidents.xml">Incident feed</a> · <a href="feeds/exploited.xml">Exploited vulnerabilities feed</a> · <a href="data/archive/index.json">Archive data (JSON)</a></p>
+    </div>
+  </noscript>
 </main>
 <footer class="foot" id="foot"></footer>
 <div class="tip" id="tip" role="status" hidden></div>

@@ -1,8 +1,9 @@
 import {
   load, shardOf, esc, extLink, safeUrl, fmtDate, fmtDateTime, ago, dueLabel, sevChip, heatClass, pct, plural, srcName,
-  typeChip, SEV_LABEL, sevOf,
+  typeChip, SEV_LABEL, sevOf, siteRoot,
 } from '../lib.js';
-import { panel } from '../common.js';
+import { panel, citeBlock } from '../common.js';
+import { citeVuln } from '../cite.js';
 import { explain } from '../cvss.js';
 import { t } from '../i18n.js';
 
@@ -235,6 +236,16 @@ export async function render(main, { id }) {
         ${panel({ title: t('Scores'), body: scores })}
         ${panel({ title: t('Timeline'), body: timeline })}
         ${panel({ title: t('Identifiers and records'), body: `<div class="chips">${ids.map((l) => l.replace('<a ', '<a class="chip" ')).join('')}</div>${record}` })}
+        ${panel({
+          title: t('Cite'),
+          id: 'cite',
+          body: citeBlock({
+            cite: citeVuln({ id: v.id, title: v.title, siteUrl: siteRoot(meta), snapshot: meta.generatedAt, retrieved: new Date().toISOString() }),
+            slug: `pwnorama-${v.id.toLowerCase()}`,
+            intro: `<p class="note">${t('The CVE record is the primary source for the flaw itself: {link}. The reference below is for this combined view as of the current snapshot.', { link: extLink(`https://www.cve.org/CVERecord?id=${encodeURIComponent(v.id)}`, v.id) })}</p>`,
+            extra: `<p class="note">${esc(t('Scores and exploitation status change over time and are not archived here. Quote the snapshot time.'))} <a href="#about">${esc(t('How to cite'))}</a></p>`,
+          }),
+        })}
       </div>
     </div>`;
 }

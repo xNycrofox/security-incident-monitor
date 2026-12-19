@@ -107,6 +107,30 @@ export function citeVuln({ id, title, siteUrl, snapshot, retrieved }) {
   return { url, text, bibtex, ris, primary: `https://www.cve.org/CVERecord?id=${id}` };
 }
 
+/** Reference to the whole dataset as it stood at one snapshot. */
+export function citeDataset({ siteUrl, version, doi, snapshot, retrieved }) {
+  const url = doi ? `https://doi.org/${doi}` : base(siteUrl);
+  const year = day(snapshot).slice(0, 4);
+  const title = 'Pwnorama: open security incident and vulnerability monitor';
+  const text = `Pwnorama contributors. (${year}). ${title} (Version ${version}) [Data set]. ${doi ? url : `Retrieved ${longDate(retrieved)}, from ${url}`}`;
+  const bibtex = bibEntry('misc', `pwnorama_${year}`, {
+    author: '{Pwnorama contributors}',
+    title: `{${tex(title)}}`,
+    year,
+    version,
+    howpublished: 'Data set',
+    doi: doi || '',
+    url,
+    urldate: day(retrieved),
+    note: tex(`Snapshot of ${String(snapshot).slice(0, 16)}Z`),
+  });
+  const ris = risEntry([
+    ['TY', 'DATA'], ['AU', 'Pwnorama contributors'], ['TI', title], ['PY', year], ['ET', version],
+    ['DO', doi], ['UR', url], ['Y2', risDate(retrieved)], ['N1', `Snapshot of ${snapshot}`],
+  ]);
+  return { url, text, bibtex, ris };
+}
+
 /** Rows to RFC 4180 CSV. Cells starting with a formula character are neutralised for spreadsheet apps. */
 export function toCsv(columns, rows) {
   const cell = (v) => {

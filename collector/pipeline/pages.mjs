@@ -26,7 +26,8 @@ const TYPE_LABEL = {
 // The earliest capture the Wayback Machine holds on or after the given day.
 export const waybackUrl = (url, iso) => `https://web.archive.org/web/${day(iso).replace(/-/g, '')}/${url}`;
 
-const MODE_SCRIPT = `<script>try{var m=JSON.parse(sessionStorage.getItem('pwnorama:mode'));if(m)document.documentElement.dataset.mode=m}catch(e){}</script>`;
+// Follows the theme chosen in the dashboard.
+const MODE_SCRIPT = `<script>try{if(localStorage.getItem('pwnorama:mode')==='light')document.documentElement.dataset.mode='light'}catch(e){}</script>`;
 
 // A build without a site address only knows the page's relative path. The
 // references then get the address the page is actually served from.

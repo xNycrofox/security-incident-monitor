@@ -29,3 +29,10 @@ test('collects exposed data types and the likely cause', () => {
 test('does not read ransom sums as head counts', () => {
   assert.equal(affectedCount('Gang that took $400 Million from US victims hit by takedown'), null);
 });
+
+test('a decimal before a scale word is not read as grouped thousands', () => {
+  assert.equal(affectedCount('Breach exposes 1.234 million customers').count, 1234000);
+  assert.equal(affectedCount('Breach exposes 2,5 Millionen Kunden').count, 2500000);
+  assert.equal(affectedCount('Breach exposes 1,234,567 customers').count, 1234567);
+  assert.equal(affectedCount('Datenleck betrifft 12.500 Kunden').count, 12500);
+});

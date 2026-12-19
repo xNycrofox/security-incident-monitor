@@ -47,7 +47,7 @@ export async function ransomware(main) {
     ${
       claims.length
         ? `<div class="page-head"><h2 style="font-size:18px">${t('Leak-site claims')}</h2></div>
-           <div class="filters" role="search">
+           <div class="filters" role="group" aria-label="${esc(t('Filter'))}">
              <label class="sr" for="rq">${t('Filter')}</label>
              <input type="search" id="rq" placeholder="${esc(t('Filter by organisation, domain or sector'))}" autocomplete="off" spellcheck="false">
              <label class="sr" for="rgroup">${t('Group')}</label>
@@ -135,7 +135,7 @@ export async function supplyChain(main) {
         flush: true,
       })}
     </div>
-    <div class="filters" role="search">
+    <div class="filters" role="group" aria-label="${esc(t('Filter'))}">
       ${segHtml('stab', [['malware', t('Malicious packages ({n})', { n: fmtNum(data.malware.length) })], ['advisories', t('Vulnerable dependencies ({n})', { n: fmtNum(data.advisories.length) })]], st.tab, t('Dataset'))}
       <label class="sr" for="sq">${t('Filter')}</label>
       <input type="search" id="sq" placeholder="${esc(t('Filter by package name or keyword'))}" autocomplete="off" spellcheck="false">
@@ -214,7 +214,7 @@ async function stream(main, { dataset, title, intro, kinds, emptyText }) {
       <h1>${esc(title)}</h1>
       <p>${intro(feedCount)}</p>
     </div>
-    <div class="filters" role="search">
+    <div class="filters" role="group" aria-label="${esc(t('Filter'))}">
       <label class="sr" for="aq">${t('Filter')}</label>
       <input type="search" id="aq" placeholder="${esc(t('Filter by keyword, product or CVE'))}" autocomplete="off" spellcheck="false">
       <label class="sr" for="asrc">${t('Source')}</label>

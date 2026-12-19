@@ -123,6 +123,10 @@ export function updateArchive({ dir, incidents, nowIso, sourceName }) {
     }
     // An id that comes back to life is no longer an alias.
     if (index.aliases[incident.id]) delete index.aliases[incident.id];
+    if (records[incident.id].mergedInto) {
+      delete records[incident.id].mergedInto;
+      changed.add(month);
+    }
   }
 
   // Ids that vanished because their reports now belong to another incident.

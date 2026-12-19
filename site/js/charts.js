@@ -182,6 +182,7 @@ export function stackedColumns(container, cfg) {
         }
       }
       const hit = svgEl('rect', { x: m.left + band * i, y: m.top, width: band, height: plotH, class: 'hit', tabindex: 0 });
+      hit.setAttribute('role', 'img');
       hit.setAttribute('aria-label', `${xTitle(r[x])}: ${fmt.format(totals[i])}`);
       const build = (t) => {
         t.append(htmlEl('b', '', xTitle(r[x])));

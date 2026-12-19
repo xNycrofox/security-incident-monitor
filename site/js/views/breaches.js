@@ -1,7 +1,9 @@
 // Breaches and data exposures: reported incidents with who was hit and what
 // leaked, then catalogued breaches and regulatory disclosures.
-import { load, esc, extLink, fmtDate, fmtDateShort, fmtNum, fmtCompact, matcher, debounce, prefs, plural } from '../lib.js';
-import { breachRow, pagedList, segmented, segHtml, panel, sourceUnavailable } from '../common.js';
+import { load, esc, extLink, fmtDate, fmtDateShort, fmtNum, fmtCompact, matcher, debounce, prefs, plural, download, siteRoot } from '../lib.js';
+import { breachRow, pagedList, segmented, segHtml, panel, sourceUnavailable, exportButton } from '../common.js';
+import { toCsv } from '../cite.js';
+import { INCIDENT_COLUMNS, incidentCsvRow } from './archive.js';
 import { stackedColumns, hbars, sparkBars } from '../charts.js';
 import { t } from '../i18n.js';
 
@@ -47,11 +49,12 @@ export async function render(main) {
       ${panel({ title: t('How attackers got in, 30 days'), sub: esc(t('Entry route named in breach reports, where one is given.')), body: '<div id="b-vectors"></div>' })}
     </div>
     <div class="page-head"><h2>${esc(t('Reported breaches'))}</h2></div>
-    <div class="filters" role="search">
+    <div class="filters" role="group" aria-label="${esc(t('Filter'))}">
       <label class="sr" for="bq">${esc(t('Filter'))}</label>
       <input type="search" id="bq" placeholder="${esc(t('Filter by organisation, data type or keyword'))}" autocomplete="off" spellcheck="false">
       ${segHtml('bscope', [['breach', t('Breaches')], ['all', t('All incidents with exposed data')]], st.scope, t('Scope'))}
       ${segHtml('bsort', [['new', t('Newest')], ['affected', t('Most people affected')], ['coverage', t('Most coverage')]], st.sort, t('Sort'))}
+      ${exportButton('bcsv')}
     </div>
     <p class="count-line" id="bcount" aria-live="polite"></p>
     <section class="panel"><div id="blist"></div></section>
@@ -93,6 +96,7 @@ export async function render(main) {
     affected: (a, b) => (b.breach?.affected?.count || 0) - (a.breach?.affected?.count || 0) || (a.lastSeen < b.lastSeen ? 1 : -1),
     coverage: (a, b) => b.sourceCount - a.sourceCount || (a.lastSeen < b.lastSeen ? 1 : -1),
   };
+  let shown = [];
   const apply = () => {
     const match = matcher(st.q);
     const pool = st.scope === 'all' ? [...reported, ...related] : reported;
@@ -100,8 +104,13 @@ export async function render(main) {
       .filter((i) => match(`${i.title} ${i.summary} ${i.breach?.victim || ''} ${(i.breach?.data || []).join(' ')} ${i.entities.join(' ')}`))
       .sort(sorters[st.sort] || sorters.new);
     q('#bcount').textContent = `${plural(list.length, 'incident')} · ${t('reporting window: 30 days')}`;
+    shown = list;
     setItems(list);
   };
+  q('#bcsv').addEventListener('click', async () => {
+    const root = siteRoot(await load('meta'));
+    download('pwnorama-breaches.csv', toCsv(INCIDENT_COLUMNS, shown.map((i) => incidentCsvRow(i, root))), 'text/csv');
+  });
   q('#bq').addEventListener('input', debounce((e) => {
     st.q = e.target.value;
     apply();

@@ -2,9 +2,10 @@
 // falls back to English, so a new string never breaks the page.
 import CORE from './i18n/de-core.js';
 import VIEWS from './i18n/de-views.js';
+import GUIDE from './i18n/de-guide.js';
 
 const KEY = 'pwnorama:lang';
-const DICTS = { de: { ...CORE, ...VIEWS } };
+const DICTS = { de: { ...CORE, ...VIEWS, ...GUIDE } };
 
 let current = 'en';
 try {

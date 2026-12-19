@@ -16,7 +16,8 @@ export function load(name) {
   if (!cache.has(name)) {
     cache.set(
       name,
-      fetch(`data/${name}.json`).then((r) => {
+      // Revalidate with the server: the files are replaced every few minutes.
+      fetch(`data/${name}.json`, { cache: 'no-cache' }).then((r) => {
         if (!r.ok) throw new Error(`Could not load ${name}.json (HTTP ${r.status})`);
         return r.json();
       }),
@@ -26,6 +27,63 @@ export function load(name) {
   return cache.get(name);
 }
 
+/** Forget loaded datasets after a newer snapshot was published. `keep` seeds the new cache. */
+export function resetData(keep = {}) {
+  cache.clear();
+  for (const [name, value] of Object.entries(keep)) cache.set(name, Promise.resolve(value));
+}
+
+/**
+ * Incident record from the permanent archive. Ids absorbed by a merge resolve
+ * to the record that replaced them; `alias` then holds the current id.
+ */
+export async function loadArchived(id) {
+  const index = await load('archive/index');
+  const target = index.aliases[id] || id;
+  const month = index.ids[target];
+  if (!month) return null;
+  const record = (await load(`archive/incidents/${month}`))[target];
+  return record ? { record, alias: target === id ? null : target } : null;
+}
+
+/** Address of the site root, for permanent links and references. */
+export const siteRoot = (meta) => meta?.siteUrl || new URL('.', location.href.split('#')[0]).href;
+
+/** Hand a generated text file to the browser. */
+export function download(filename, text, type = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Copy to the clipboard; falls back to a hidden text field where the API is blocked. */
+export async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    area.remove();
+    return ok;
+  }
+}
+
 export function shardOf(id, shards) {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
@@ -33,8 +91,12 @@ export function shardOf(id, shards) {
 }
 
 const DAY = 86_400_000;
-const clock = Date.now();
+// One reading of the clock per render keeps every "x ago" on a page consistent.
+let clock = Date.now();
 export const now = () => clock;
+export const syncClock = () => {
+  clock = Date.now();
+};
 
 // One set of formatters per interface language, built on first use.
 const formatters = {};

@@ -44,7 +44,7 @@ export async function render(main, { focus = null } = {}) {
     return `<span class="status ${esc(s.status)}">${label}</span>`;
   };
   const table = (list) => `<div class="table-wrap"><table>
-      <thead><tr><th>${t('Source')}</th><th>${t('Status')}</th><th class="num">${t('Items')}</th><th>${t('Last fetched')}</th></tr></thead>
+      <thead><tr><th>${t('Source')}</th><th>${t('Status')}</th><th class="num">${t('Items')}</th><th>${t('Last fetched')}</th><th class="num">${t('Refresh interval')}</th></tr></thead>
       <tbody>${list
         .map(
           (s) => `<tr>
@@ -54,6 +54,7 @@ export async function render(main, { focus = null } = {}) {
             <td>${statusCell(s)}</td>
             <td class="num">${fmtNum(s.count)}</td>
             <td style="white-space:nowrap">${s.fetchedAt ? esc(ago(s.fetchedAt)) : '–'}</td>
+            <td class="num" style="white-space:nowrap">${s.interval ? esc(s.interval >= 60 ? t('{n} h', { n: fmtNum(s.interval / 60) }) : t('{n} min', { n: s.interval })) : '–'}</td>
           </tr>`,
         )
         .join('')}</tbody></table></div>`;

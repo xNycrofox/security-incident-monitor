@@ -15,7 +15,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: ['collector/**', 'site/**', 'test/**', 'docs/DATA.md', 'CITATION.cff', 'package*.json', '.github/workflows/update.yml']
+    paths: ['collector/**', 'site/**', 'test/**', 'docs/**', 'CITATION.cff', 'package*.json', '.github/workflows/update.yml']
 
 permissions:
   contents: read
@@ -115,7 +115,7 @@ jobs:
       - name: Commit the archive
         run: |
           cp docs/DATA.md archive/README.md
-          cp CITATION.cff LICENSE archive/
+          cp docs/METHODOLOGY.md CITATION.cff LICENSE archive/
           cd archive
           git add -A
           if git diff --cached --quiet; then

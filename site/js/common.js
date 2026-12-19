@@ -176,3 +176,32 @@ export const segHtml = (id, options, current, label) =>
 
 export const sourceUnavailable = (name) =>
   `<p class="empty">${esc(t('No data from {name} in this snapshot. The source could not be reached on the last run.', { name }))} <a href="#sources">${esc(t('Source status'))}</a></p>`;
+
+/**
+ * Reference block with copy and download actions.
+ * @param {object} o
+ * @param {{text: string, bibtex: string, ris: string, url: string}} o.cite
+ * @param {string} o.slug  base name for downloaded files
+ * @param {string} [o.intro]  HTML shown above the reference
+ * @param {string} [o.extra]  HTML shown below the buttons
+ * @param {Array<[string, string, string, string]>} [o.files]  extra downloads: label, file name, content, media type
+ */
+export function citeBlock({ cite, slug, intro = '', extra = '', files = [] }) {
+  const id = `cite-${slug.replace(/[^a-z0-9]/gi, '')}`;
+  const all = [[t('Download RIS'), `${slug}.ris`, cite.ris, 'application/x-research-info-systems'], ...files];
+  return `<div class="cite" data-cite id="${esc(id)}">
+    ${intro}
+    <p class="cite-text" tabindex="0">${esc(cite.text)}</p>
+    <div class="cite-actions">
+      <button type="button" class="btn" data-copy="text">${esc(t('Copy reference'))}</button>
+      <button type="button" class="btn" data-copy="bibtex">${esc(t('Copy BibTeX'))}</button>
+      ${all.map(([label], i) => `<button type="button" class="btn" data-file="${i}">${esc(label)}</button>`).join('')}
+    </div>
+    <p class="cite-status" role="status" aria-live="polite"></p>
+    ${extra}
+    <script type="application/json">${JSON.stringify({ text: cite.text, bibtex: cite.bibtex, files: all.map(([, name, body, type]) => [name, body, type]) }).replace(/</g, '\\u003c')}</script>
+  </div>`;
+}
+
+/** Button that exports the rows a list currently shows. */
+export const exportButton = (id) => `<button type="button" class="btn" id="${esc(id)}">${esc(t('Download CSV'))}</button>`;

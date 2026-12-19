@@ -23,7 +23,9 @@ const COUNT_RE = new RegExp(String.raw`(?<![$€£]\s?|[\d.,])${NUMBER}\s?${SCAL
 
 function parseNumber(raw, scaleWord) {
   let n;
-  if (/^\d{1,3}([.,\u00a0 ]\d{3})+$/.test(raw)) n = Number(raw.replace(/[.,\u00a0 ]/g, ''));
+  // "1.234 million" is a decimal; "1,234,567" and a bare "1.234" are grouped thousands.
+  if (scaleWord && /^\d{1,3}[.,]\d{3}$/.test(raw)) n = Number(raw.replace(',', '.'));
+  else if (/^\d{1,3}([.,\u00a0 ]\d{3})+$/.test(raw)) n = Number(raw.replace(/[.,\u00a0 ]/g, ''));
   else n = Number(raw.replace(',', '.'));
   if (!Number.isFinite(n)) return null;
   const scale = scaleWord ? SCALE[scaleWord.toLowerCase().replace(/\.$/, '')] : 1;

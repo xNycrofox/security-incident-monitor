@@ -40,7 +40,7 @@ jobs:
             exit 0
           fi
           count=$(grep -c '^"' "incidents/$month.json" || true)
-          tar -czf "pwnorama-incidents-$month.tar.gz" index.json "incidents/$month.json" README.md CITATION.cff LICENSE
+          tar -czf "pwnorama-incidents-$month.tar.gz" index.json "incidents/$month.json" README.md METHODOLOGY.md CITATION.cff LICENSE
           gh release create "$tag" "pwnorama-incidents-$month.tar.gz" \
             --target "$(git rev-parse HEAD)" \
             --title "Incident archive $month" \

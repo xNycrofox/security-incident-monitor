@@ -41,15 +41,15 @@ change history, and as monthly tagged releases (`data-YYYY-MM`).
 |---|---|
 | `id` | Eight characters, stable for the lifetime of the record |
 | `title` | Headline of the lead report. Belongs to its publisher |
-| `summary` | Summary of the lead report as published in its feed, shortened |
+| `summary` | Feed summary of the best-ranked report that has one, shortened. Not always the report the title comes from |
 | `type` | Main classification: `breach`, `ransomware`, `supply-chain`, `exploitation`, `espionage`, `malware`, `fraud`, `disruption`, `vulnerability`, `law-enforcement`, `policy`, `other` |
 | `types[]` | Further classifications that reports support |
-| `firstSeen`, `lastSeen` | Publication time of the earliest and latest report |
+| `firstSeen`, `lastSeen` | Publication time of the earliest and latest report. A report without a usable date carries the time the collector first saw it |
 | `reportCount`, `sourceCount` | Number of reports, and of distinct publishers among them |
 | `cves[]` | CVE ids named in the reports |
 | `entities[]` | Organisation and product names taken from headlines |
 | `breach` | Only for breach-like types: `victim`, `affected { count, unit }`, `data[]` (kinds of data named), `vector`. Extracted by pattern rules; any part can be `null` |
-| `items[]` | The reports: `id`, `src` (source id), `source` (source name), `title`, `url`, `date`, `lang` |
+| `items[]` | The reports: `id`, `src` (source id), `source` (source name), `title`, `url`, `date`, `lang`. A run lists at most the 40 earliest reports of an incident; `reportCount` is the full number |
 | `official[]` | Advisories by vendors and CERTs that name one of the record's CVEs: `src`, `source`, `title`, `url`, `date` |
 | `archived` | When the record was first written |
 | `updated` | When its content last changed |
@@ -97,7 +97,7 @@ Shard number for an id: start with `h = 0`; for every character `h = (h * 31 + c
 | `x` | `1` if any source reports exploitation in the wild |
 | `xp` | Public exploit code, bit mask: 1 Metasploit, 2 Nuclei, 4 Exploit-DB, 8 GitHub proof of concept |
 | `m`, `m7` | Mentions in reports over 30 and 7 days |
-| `h` | Heat, 0–100 (see `METHODOLOGY.md`) |
+| `h` | Heat, 0–100 (see [METHODOLOGY.md](METHODOLOGY.md)) |
 | `c` | First CWE id |
 | `n` | `1` if exploitable over the network without authentication, per the CVSS vector |
 
@@ -107,9 +107,15 @@ SSVC, mentions, linked advisories and incidents, and the parts of the heat score
 
 ### `meta.json` sources
 
-Each entry of `sources[]` reports one upstream: `status` (`ok`, `stale` when
-the last good copy is shown, `error`), `fetchedAt`, `count`, `interval`
-(minutes between requests to it) and, on failure, `error`.
+Each entry of `sources[]` reports one upstream: `status`, `fetchedAt` (time
+of the last answer), `count`, `interval` (minutes between requests to it)
+and, on failure, `error`.
+
+| `status` | Meaning |
+|---|---|
+| `ok` | The source answered, on this run or on an earlier one that is still inside its interval |
+| `stale` | The request failed and a complete earlier copy is shown |
+| `error` | The request failed. Feeds then add nothing new; sources with a rolling window (NVD, OSV, ransomware claims) keep showing what they collected before |
 
 ## Feeds
 

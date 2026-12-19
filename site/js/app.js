@@ -1,4 +1,4 @@
-import { load, esc, setSources, fmtNum, ago, matcher, srcName } from './lib.js';
+import { load, esc, setSources, fmtNum, ago, matcher, srcName, resetData, syncClock, copyText, download } from './lib.js';
 import { vulnRow, incidentRow, articleRow, panel } from './common.js';
 import * as overview from './views/overview.js';
 import * as vulns from './views/vulns.js';
@@ -8,6 +8,8 @@ import * as topics from './views/topics.js';
 import * as breachView from './views/breaches.js';
 import * as trends from './views/trends.js';
 import * as sources from './views/sources.js';
+import * as about from './views/about.js';
+import * as archive from './views/archive.js';
 import { t, lang, setLang } from './i18n.js';
 
 const main = document.getElementById('main');
@@ -103,6 +105,8 @@ const ROUTES = {
   trends: (el) => trends.render(el),
   sources: (el) => sources.render(el),
   feeds: (el) => sources.render(el, { focus: 'feeds' }),
+  about: (el) => about.render(el),
+  archive: (el) => archive.render(el),
   search: (el) => searchView(el),
 };
 
@@ -116,13 +120,16 @@ function resolve(hash) {
   }
   const inc = /^inc-([a-z0-9]{4,12})$/i.exec(name);
   if (inc) return { nav: 'incidents', run: (el) => incidents.renderDetail(el, { id: inc[1].toLowerCase() }), title: 'Incident' };
+  const month = /^archive-(\d{4}-\d{2})$/.exec(name);
+  if (month) return { nav: 'archive', run: (el) => archive.render(el, { month: month[1] }), title: 'Archive' };
   if (ROUTES[name]) return { nav: name === 'feeds' ? 'sources' : name, run: ROUTES[name], title: name };
   return { nav: 'overview', run: ROUTES.overview, title: 'Overview' };
 }
 
 let renderToken = 0;
-async function route() {
+async function route({ keepScroll = false } = {}) {
   const token = ++renderToken;
+  syncClock();
   const r = resolve(location.hash);
   for (const a of document.querySelectorAll('#nav a')) {
     if (a.dataset.view === r.nav) {
@@ -141,11 +148,28 @@ async function route() {
   }
   if (token !== renderToken) return;
   main.replaceChildren(next);
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
   const h1 = main.querySelector('h1');
   document.title = h1 && r.nav !== 'overview' ? `${h1.textContent.slice(0, 70)} · Pwnorama` : 'Pwnorama';
   if (location.hash === '#feeds') main.querySelector('#feeds')?.scrollIntoView();
 }
+
+// Copy and download buttons of reference blocks, wherever a view renders one.
+main.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-cite] button');
+  if (!btn) return;
+  const box = btn.closest('[data-cite]');
+  const data = JSON.parse(box.querySelector('script[type="application/json"]').textContent);
+  const status = box.querySelector('.cite-status');
+  if (btn.dataset.copy) {
+    const ok = await copyText(data[btn.dataset.copy]);
+    status.textContent = ok ? t('Copied to the clipboard.') : t('Copying is blocked here. Select the text and copy it by hand.');
+  } else if (btn.dataset.file) {
+    const [name, body, type] = data.files[Number(btn.dataset.file)];
+    download(name, body, type);
+    status.textContent = t('{name} saved.', { name });
+  }
+});
 
 let meta = null;
 
@@ -160,14 +184,68 @@ function paintShell() {
   applyMode(mode);
   document.getElementById('foot').innerHTML = `
     <p><strong>Pwnorama</strong> ${esc(t('is open source and aggregates public data. Every item links to its original source; check there before acting. Ransomware claims are statements by criminals and are not verified. Headlines and summaries stay in the language of their source.'))}</p>
-    <p><a href="#sources">${esc(t('Sources and method'))}</a> · <a href="#feeds">${esc(t('Feeds'))}</a></p>`;
-  if (meta) {
-    const ageH = (Date.now() - Date.parse(meta.generatedAt)) / 3600_000;
-    const { sourcesOk, sources: total } = meta.counts;
-    const cls = ageH > 26 ? 'bad' : ageH > 6 || sourcesOk / total < 0.6 ? 'warn' : '';
-    document.getElementById('fresh').innerHTML = `<span class="dot ${cls}"></span>${esc(t('Updated'))} <b>${esc(ago(meta.generatedAt))}</b><br><a href="#sources">${esc(t('{ok} of {total} sources reached', { ok: fmtNum(sourcesOk), total: fmtNum(total) }))}</a>`;
-  }
+    <p><a href="#about">${esc(t('About and citing'))}</a> · <a href="#archive">${esc(t('Archive'))}</a> · <a href="#sources">${esc(t('Sources and method'))}</a> · <a href="#feeds">${esc(t('Feeds'))}</a> · <a href="incident/">${esc(t('Archive as plain pages'))}</a>${meta?.repository ? ` · <a href="${esc(meta.repository)}" target="_blank" rel="noopener noreferrer">${esc(t('Source code'))}</a>` : ''}</p>`;
+  paintFresh();
 }
+
+// Header line with the age of the snapshot. Late means the schedule missed
+// several runs; with an unknown schedule a quarter of a day counts as late.
+function paintFresh() {
+  if (!meta) return;
+  const ageMin = (Date.now() - Date.parse(meta.generatedAt)) / 60_000;
+  const { sourcesOk, sources: total } = meta.counts;
+  const late = meta.interval ? Math.max(meta.interval * 4, 90) : 360;
+  const cls = ageMin > 26 * 60 ? 'bad' : ageMin > late || sourcesOk / total < 0.6 ? 'warn' : '';
+  const pending = updateWaiting ? `<button type="button" class="linkbtn" id="apply-update">${esc(t('New data – show'))}</button>` : `<a href="#sources">${esc(t('{ok} of {total} sources reached', { ok: fmtNum(sourcesOk), total: fmtNum(total) }))}</a>`;
+  document.getElementById('fresh').innerHTML = `<span class="dot ${cls}"></span>${esc(t('Updated'))} <b>${esc(ago(meta.generatedAt))}</b><br>${pending}`;
+}
+
+// The data files are replaced every few minutes. The page looks for a newer
+// snapshot and redraws itself, unless that would pull a list from under the reader.
+const POLL_MS = 4 * 60_000;
+let updateWaiting = false;
+
+function busy() {
+  const el = document.activeElement;
+  return window.scrollY > 320 || (el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && el.id !== 'q');
+}
+
+async function checkForUpdate() {
+  if (!meta || document.hidden) return;
+  syncClock();
+  let next;
+  try {
+    const res = await fetch('data/meta.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    next = await res.json();
+  } catch {
+    return;
+  }
+  if (next.generatedAt !== meta.generatedAt) {
+    meta = next;
+    resetData({ meta: next });
+    setSources(meta.sources);
+    if (busy()) updateWaiting = true;
+    else route({ keepScroll: true });
+  }
+  paintFresh();
+}
+
+document.getElementById('fresh').addEventListener('click', (e) => {
+  if (!e.target.closest('#apply-update')) return;
+  updateWaiting = false;
+  paintFresh();
+  route();
+});
+setInterval(checkForUpdate, POLL_MS);
+document.addEventListener('visibilitychange', checkForUpdate);
+window.addEventListener('hashchange', () => {
+  // Navigating loads the new snapshot anyway.
+  if (updateWaiting) {
+    updateWaiting = false;
+    paintFresh();
+  }
+});
 
 document.getElementById('lang-toggle').addEventListener('click', (e) => {
   const next = e.target.closest('button[data-lang]')?.dataset.lang;
